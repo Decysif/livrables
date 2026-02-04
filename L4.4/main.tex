@@ -1,0 +1,258 @@
+\documentclass[a4paper,11pt]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+
+\usepackage[a4paper,text={160mm,220mm},centering]{geometry}
+
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{graphicx}
+\usepackage[table]{xcolor}
+
+\lstset{basicstyle={\ttfamily}}
+
+\usepackage{todonotes}
+\newenvironment{comment}{\begin{quote}\color{blue}\itshape}{\end{quote}}
+
+\begin{document}
+\sloppy\hbadness=9999
+
+\thispagestyle{empty}
+
+\unitlength=1mm
+\begin{picture}(140,30)
+\put(-10,30){\includegraphics[height=12mm]{../images/TIS-logo.png}}
+\put(-10,11){\includegraphics[height=22mm]{../images/adacore.png}}
+\put(-6,0){\includegraphics[height=12mm]{../images/logo_ocamlpro.png}}
+\put(125,30){\includegraphics[height=10mm]{../images/Universite_Paris_Saclay_logo.png}}
+\put(127,12){\includegraphics[height=16mm]{../images/cnrs.png}}
+\put(123,0){\includegraphics[height=12mm]{../images/logo-inria-reduced.png}}
+\end{picture}
+
+\vfill
+
+\begin{center}
+
+{  \Huge\bfseries
+  Projet Décysif --- Livrable 4.4 }
+
+\bigskip
+
+{ \LARGE\bfseries Étude d'un cas industriel de code Rust }
+
+
+\vfill
+
+\large Février 2026
+
+\vfill
+
+\large
+Fabrice Le Fessant (OCamlPro),
+Claude Marché (Inria \& Université Paris-Saclay),
+Jacques-Henri Jourdan (CNRS \& Université Paris-Saclay),
+Claire Dross (AdaCore),
+Benjamin Monate (TrustInSoft)
+
+\end{center}
+
+\vfill
+
+\noindent\begin{picture}(140,30)
+\put(0,0){\includegraphics[width=0.3\textwidth]{../images/Logo_Bpifrance.png}}
+\put(70,0){\includegraphics[width=0.3\textwidth]{../images/LOGO_RIDF_2019_COULEUR.png}}
+\put(145,0){\includegraphics[width=0.1\textwidth]{../images/Logo-France-2030-rouge-bleu.png}}
+\end{picture}
+
+\noindent Le projet Décysif est financé par la Région Île-de-France et par le Gouvernement
+Français dans le cadre du Plan France 2030
+
+\clearpage
+
+\tableofcontents
+\clearpage
+
+\section{Introduction}
+
+Ce livrable s'inscrit dans le cadre du lot~4 du projet Décysif,
+consacré à l'industrialisation de l'outil Creusot d'analyse formelle
+de programmes Rust. Plus précisément, il correspond à la tâche L4.4
+dont l'objectif est de réaliser une étude d'un cas industriel de code
+Rust en utilisant l'outil Creusot, et de comparer cette approche avec
+d'autres outils de méthodes formelles disponibles pour le langage
+Rust.
+
+\begin{comment}
+  Compléter l'introduction avec le contexte précis du cas d'étude
+  retenu et les objectifs visés.
+\end{comment}
+
+\subsection{Contexte}
+
+Le langage Rust connaît une adoption croissante dans les domaines
+industriels critiques (automobile, aéronautique, systèmes embarqués,
+cybersécurité). La vérification formelle de programmes Rust est un
+enjeu important pour garantir l'absence de vulnérabilités dans ces
+logiciels. L'outil Creusot, développé par Inria, permet d'effectuer
+une analyse formelle déductive de programmes Rust en s'appuyant sur la
+plateforme Why3 et les prouveurs automatiques tels qu'Alt-Ergo, cvc5
+et Z3.
+
+L'objectif de cette étude est d'évaluer la maturité de Creusot et de
+son écosystème en l'appliquant à un cas d'étude industriel de code
+Rust, et d'en tirer des conclusions sur les points forts et les axes
+d'amélioration de l'outil.
+
+\begin{comment}
+  Compléter avec la motivation précise du cas d'étude choisi.
+\end{comment}
+
+\subsection{Organisation du document}
+
+La section~\ref{sec:case-study} présente le cas d'étude retenu.  La
+section~\ref{sec:creusot-application} décrit la mise en œuvre de
+Creusot sur ce cas d'étude.  La section~\ref{sec:comparison} compare
+cette approche avec d'autres outils de vérification formelle pour
+Rust.  La section~\ref{sec:results} synthétise les résultats obtenus.
+Enfin, la section~\ref{sec:conclusion} conclut et présente les
+perspectives.
+
+\section{Présentation du cas d'étude}
+\label{sec:case-study}
+
+\begin{comment}
+  Éléments attendus :
+  \begin{itemize}
+  \item Description du code Rust sélectionné (origine, domaine
+    applicatif, taille, complexité)
+  \item Justification du choix de ce cas d'étude
+  \item Propriétés de sûreté et/ou de sécurité que l'on cherche à
+    vérifier
+  \item Description de l'architecture du code et des difficultés
+    anticipées pour la vérification formelle
+  \end{itemize}
+\end{comment}
+
+\section{Application de Creusot au cas d'étude}
+\label{sec:creusot-application}
+
+\begin{comment}
+  Éléments attendus :
+  \begin{itemize}
+  \item Version de Creusot utilisée
+  \item Méthodologie de spécification et de preuve adoptée
+  \item Description des annotations Creusot ajoutées au code (pré/post-conditions,
+    invariants de boucle, etc.)
+  \item Résultats de preuve obtenus (obligations de preuve générées,
+    taux de preuve automatique, prouveurs utilisés et temps de preuve)
+  \item Difficultés rencontrées et solutions apportées
+  \item Limitations de l'outil identifiées
+  \end{itemize}
+\end{comment}
+
+\subsection{Mise en place de l'environnement}
+
+\begin{comment}
+  Décrire l'installation et la configuration de Creusot, Why3 et des
+  prouveurs automatiques utilisés.
+\end{comment}
+
+\subsection{Spécification du code}
+
+\begin{comment}
+  Décrire la méthodologie de spécification adoptée, les annotations
+  ajoutées, les choix effectués.
+\end{comment}
+
+\subsection{Résultats de preuve}
+
+\begin{comment}
+  Présenter les résultats de preuve : nombre d'obligations de preuve,
+  taux de réussite, prouveurs utilisés, temps de preuve, etc.  Utiliser
+  des tableaux de statistiques comme dans les livrables L1.1 et L2.1.
+\end{comment}
+
+\subsection{Difficultés rencontrées}
+
+\begin{comment}
+  Décrire les difficultés rencontrées lors de l'application de Creusot,
+  les contournements mis en place, les limitations de l'outil
+  identifiées.
+\end{comment}
+
+\section{Comparaison avec d'autres outils de vérification formelle pour Rust}
+\label{sec:comparison}
+
+\begin{comment}
+  Éléments attendus :
+  \begin{itemize}
+  \item Présentation des outils de vérification formelle pour Rust
+    considérés dans la comparaison (par exemple : Prusti, Kani,
+    Verus, Aeneas, Ferrocene, etc.)
+  \item Critères de comparaison retenus (expressivité du langage de
+    spécification, degré d'automatisation, couverture du langage Rust,
+    maturité industrielle, facilité d'utilisation, etc.)
+  \item Résultats de la comparaison
+  \item Positionnement de Creusot par rapport aux autres outils
+  \end{itemize}
+\end{comment}
+
+\subsection{Outils considérés}
+
+\begin{comment}
+  Présenter brièvement chaque outil considéré dans la comparaison.
+\end{comment}
+
+\subsection{Critères de comparaison}
+
+\begin{comment}
+  Définir les critères de comparaison utilisés.
+\end{comment}
+
+\subsection{Résultats de la comparaison}
+
+\begin{comment}
+  Présenter les résultats sous forme de tableau comparatif et d'analyse
+  qualitative.
+\end{comment}
+
+\section{Synthèse des résultats}
+\label{sec:results}
+
+\begin{comment}
+  Synthétiser les résultats obtenus : maturité de Creusot pour un
+  usage industriel, points forts identifiés, axes d'amélioration
+  prioritaires, recommandations pour les utilisateurs industriels
+  potentiels.
+\end{comment}
+
+\section{Conclusion et perspectives}
+\label{sec:conclusion}
+
+\begin{comment}
+  Éléments attendus :
+  \begin{itemize}
+  \item Bilan global de l'étude
+  \item Retour d'expérience sur l'utilisation de Creusot en contexte
+    industriel
+  \item Perspectives d'amélioration de l'outil
+  \item Recommandations pour la suite de l'industrialisation de
+    Creusot (en lien avec le livrable L4.3 sur le modèle d'affaire)
+  \end{itemize}
+\end{comment}
+
+\bibliographystyle{plainurl}
+\bibliography{generated,extra}
+
+\end{document}
+
+% Local Variables:
+% mode: latex
+% TeX-master: t
+% TeX-PDF-mode: t
+% eval: (flyspell-mode 1)
+% ispell-local-dictionary: "francais"
+% fill-column: 80
+% End:
