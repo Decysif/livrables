@@ -6,18 +6,31 @@
     flake-utils.url = "github:numtide/flake-utils";
   };
 
-  outputs = { self, nixpkgs }:
+  outputs =
+    {
+      self,
+      nixpkgs,
+      flake-utils,
+    }:
     flake-utils.lib.eachDefaultSystem (
       system:
       let
         pkgs = import nixpkgs { inherit system; };
       in
-    {
-    formatter = nixpkgs;
-    devShell.default = {
-      packages = with pkgs; [
-        texliveMedium.withPackages (ps : [ ps.todonotes ps.minted ])
-      ];
-    };
-  });
+      {
+        formatter = pkgs.nixfmt;
+        devShells.default = pkgs.mkShell {
+          packages = with pkgs; [
+            (texliveMedium.withPackages (
+              ps: with ps; [
+                todonotes
+                minted
+                upquote
+                fontspec
+              ]
+            ))
+          ];
+        };
+      }
+    );
 }
