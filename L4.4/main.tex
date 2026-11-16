@@ -168,7 +168,7 @@ L'étude a porté sur la bibliothèque Rust
 implémente des tables de hachage dont l'ordre d'itération est indépendant des
 valeurs de hachage des clés : cet ordre correspond à l'ordre d'insertion des
 clés, tant qu'aucune suppression n'est effectuée.
-La crate \emph{IndexMap} est construite au-dessus de la bibliothèque
+La \emph{crate} \emph{IndexMap} est construite au-dessus de la bibliothèque
 \href{https://github.com/rust-lang/hashbrown}{Hashbrown}, qui est un
 portage en Rust de la \emph{SwissTable} de Google. \emph{Hashbrown} est
 également l'implémentation sur laquelle reposent les tables de hachage de la
@@ -180,19 +180,19 @@ sans tenir compte de la mise en forme ni des commentaires. Nous avons utilisé
 \texttt{loccount} pour évaluer la taille d'\emph{IndexMap}.} L'essentiel de la
 complexité de la base de code réside dans ses itérateurs. Le code bas niveau,
 et en particulier la majorité du code \emph{unsafe}, est situé dans
-la crate \emph{Hashbrown}. Le choix de cette bibliothèque pour la présente
+la \emph{crate} \emph{Hashbrown}. Le choix de cette bibliothèque pour la présente
 étude est motivé par plusieurs raisons :
 \begin{itemize}
   \item \emph{IndexMap} est très utilisée dans l'écosystème Rust. D'après sa
         \href{https://crates.io/crates/indexmap}{page} sur \emph{crates.io},
         la bibliothèque a été téléchargée plus de 800 millions de fois et est
-        une dépendance de plus de 4\,000 crates ;
-  \item la crate est entièrement écrite en Rust \emph{safe}, à l'exception d'une
+        une dépendance de plus de 4\,000 \emph{crates} ;
+  \item la \emph{crate} est entièrement écrite en Rust \emph{safe}, à l'exception d'une
         poignée de lignes. Cet aspect est crucial car \emph{Creusot} offre
         un support limité pour la vérification déductive du code \emph{unsafe}.
         Nous revenons sur les sections de code \emph{unsafe} de la
         bibliothèque à la section~\ref{sec:unsafe-cast} ;
-  \item la crate est d'une taille raisonnable tout en offrant des propriétés
+  \item la \emph{crate} est d'une taille raisonnable tout en offrant des propriétés
         intéressantes à vérifier sur ses itérateurs.
 \end{itemize}
 
@@ -201,7 +201,7 @@ la crate \emph{Hashbrown}. Le choix de cette bibliothèque pour la présente
 L'idée derrière l'implémentation d'\emph{IndexMap} est très simple.
 Une table d'\emph{IndexMap} est constituée de deux parties :
 \begin{itemize}
-  \item un vecteur de \emph{buckets} qui contiennent notamment les paires
+  \item un vecteur de \emph{buckets} qui contiennent les paires
     clé-valeur de la table ;
   \item une table de hachage de \emph{Hashbrown} qui stocke les indices du
     vecteur de \emph{buckets}, indexés par la valeur de hachage de la clé
@@ -209,7 +209,7 @@ Une table d'\emph{IndexMap} est constituée de deux parties :
 \end{itemize}
 
 Pour itérer sur les éléments de la table, il suffit d'itérer sur le vecteur de
-\emph{buckets}. Cet ordre est donc indépendant des hashs des clés et ne change
+\emph{buckets}. Cet ordre est donc indépendant des valeurs de hachage des clés et ne change
 pas tant qu'une clé n'est pas supprimée.
 
 Pour trouver une clé efficacement, il suffit de calculer sa
@@ -246,7 +246,7 @@ itertools::assert_equal(v, vec![(1, 2), (7, 1), (2, 2), (3, 3)]);
 
 Il est important de noter que l'ordre n'est pas préservé par toutes les
 opérations. En particulier, la suppression à coût constant avec
-\mintinline{rust}{swap_remove} ne préserve pas l'ordre :
+\texttt{swap\_remove} ne préserve pas l'ordre :
 \begin{rust}
 let mut map: IndexMap<i32, i32> = indexmap! {
     1 => 2,
@@ -259,7 +259,7 @@ let v: Vec<(i32, i32)> = map.into_iter().collect();
 
 itertools::assert_equal(v, vec![(1, 2), (3, 3), (2, 2)]);
 \end{rust}
-À l'inverse, \mintinline{rust}{shift_remove} préserve l'ordre, au prix d'un
+À l'inverse, \texttt{shift\_remove} préserve l'ordre, au prix d'un
 coût linéaire.
 
 Nous avons donc vérifié en priorité les fonctions concernant l'insertion
@@ -310,7 +310,7 @@ Le projet \emph{Creusot} étant activement développé, nous avons utilisé
 plusieurs versions successives du logiciel. Nous avons débuté l'étude avec
 la version 0.7.0 ; la dernière version utilisée est la 0.10.0.
 
-L'objectif principal était de pouvoir appliquer Creusot à la crate
+L'objectif principal était de pouvoir appliquer Creusot à la \emph{crate}
 \emph{IndexMap} en minimisant les modifications du code original.
 
 \begin{comment}
@@ -340,7 +340,7 @@ développement de Creusot.
 
 Lorsque \emph{Cargo}, \emph{opam} et \emph{curl} sont disponibles, il suffit
 d'exécuter le script \texttt{./INSTALL} à la racine du dépôt de Creusot.
-Une autre solution consiste à créer un shell \emph{Nix} contenant les outils
+Une autre solution consiste à créer un \emph{shell} \emph{Nix} contenant les outils
 de Creusot :
 \begin{shell}
 $ nix shell "github:creusot-rs/creusot"
@@ -356,7 +356,6 @@ le projet :
 \begin{shell}
 $ nix shell "github:creusot-rs/creusot#free"
 \end{shell}
-\todo[inline]{Préciser la licence et la raison de cette distribution.}
 
 L'équipe Creusot travaille actuellement sur une distribution binaire afin de
 rendre l'installation du projet rapide et facile.
@@ -365,8 +364,8 @@ rendre l'installation du projet rapide et facile.
 
 La spécification du code comporte deux parties :
 \begin{itemize}
-\item l'axiomatisation de la crate \emph{Hashbrown} ;
-\item l'ajout de spécifications à la crate \emph{IndexMap}.
+\item l'axiomatisation de la \emph{crate} \emph{Hashbrown} ;
+\item l'ajout de spécifications à la \emph{crate} \emph{IndexMap}.
 \end{itemize}
 
 \begin{comment}
@@ -397,7 +396,7 @@ suffisante de l'architecture de Creusot ou du MIR en question car la ligne
 de code source responsable de l'erreur n'est pas rapportée.
 
 En pratique, il faut généralement procéder par dichotomie afin d'incriminer la
-bonne ligne de code. La macro `trusted` permet d'exclure des modules entiers
+bonne ligne de code. La macro \texttt{trusted} permet d'exclure des modules entiers
 mais une fois que le souci a été circonscrit à un module donné, il faut le plus
 souvent commenter une partie du code, ce qui est particulièrement fastidieux.
 
@@ -407,8 +406,8 @@ complexe du fait du \emph{borrow checker}.
 
 Par exemple, le filtrage par motif sur les tableaux n'est pas supporté par Creusot. Il
 est facile de contourner cette limitation en écrivant le code sans filtrage,
-à l'aide des fonctions \mintinline{rust}{get}, \mintinline{rust}{get_mut}
-et \mintinline{rust}{split_at_mut} lorsqu'il faut convaincre le
+à l'aide des fonctions \texttt{get}, \texttt{get\_mut}
+et \texttt{split\_at\_mut} lorsqu'il faut convaincre le
 \emph{borrow checker}. Dans les sources originales, on peut ainsi trouver
 le filtrage suivant:
 \begin{rust}
@@ -503,14 +502,14 @@ Dans IndexMap, il est fréquent qu'un invariant soit satisfait par les
 arguments \texttt{self} des fonctions publiques mais ne soit pas satisfait
 par les arguments \texttt{self} des fonctions privées. Par exemple, le
 type \texttt{Core<K, V>} contient une table de hachage d'index et un vecteur
-de buckets. De l'extérieur de la crate, il est garanti que la table contient
+de \emph{buckets}. De l'extérieur de la \emph{crate}, il est garanti que la table contient
 tous les entiers de 0 à $l - 1$ où $l$ est la longueur du vecteur. Cet
-invariant n'est toutefois pas respectée par de nombreuses fonctions internes
-de la crate.
+invariant n'est toutefois pas respecté par de nombreuses fonctions internes
+de la \emph{crate}.
 
 La solution adoptée dans la vérification d'IndexMap est d'écrire l'invariant
 le plus faible dans l'implémentation du trait \texttt{Invariant} et de
-définir un prédicat \texttt{inv\_pub} qui rafine l'invariant pour les
+définir un prédicat \texttt{inv\_pub} qui raffine l'invariant pour les
 fonctions publiques. On ajoute finalement dans le contrat des fonctions
 publiques:
 \begin{rust}
@@ -521,12 +520,31 @@ Cette approche fonctionne bien car la majorité des fonctions publiques
 concernées ne retournent pas la référence mutable et donc la postcondition
 peut être vérifiée à la fin de la fonction.
 
+Dans quelques cas, il a été nécessaire de modifier la signature de
+fonctions afin de supprimer la génération des obligations de preuves
+attachées à un invariant. Par exemple dans le cas du type
+\texttt{Core<K, V>}, l'argumet \texttt{\&mut self} est remplacé par deux
+emprunts mutables pour les indices et entrées.
+
+\subsubsection{Terminaison invérifiable}
+
+Un grand nombre de fonctions de la \emph{crate} ne terminent
+qu'à condition que des fonctions fournies par l'utilisateur
+terminent également sur toutes les entrées. Par exemple, la terminaison
+de la majorité des fonctions publiques dépendent de la terminaison des
+fonctions de hachage et d'égalité impliquée dans tables internes.
+
+Pour l'instant, Creusot permet uniquement de vérifier qu'une fonction
+termine sur toutes les entrées possibles.
+Aucun contournement n'a été mise en place et le contract \texttt{check(terminates)} n'a été utilisé que dans de rare cas. Une solution est en cours
+de développement par l'équipe de Creusot.
+
 \subsubsection{Contraintes impossibles sur certains génériques}
 
 Afin de spécifier l'implémentation de certains traits de la
 bibliothèque standard, la bibliothèque \emph{creusot-std} expose des extensions
-de ces derniers. Par exemple, le trait \mintinline{rust}{Iterator} est étendu par
-le trait \mintinline{rust}{IteratorSpec}, défini de la façon suivante :
+de ces derniers. Par exemple, le trait \texttt{Iterator} est étendu par
+le trait \texttt{IteratorSpec}, défini de la façon suivante :
 \begin{rust}
 pub trait IteratorSpec: Iterator {
     #[logic(prophetic)]
@@ -541,13 +559,13 @@ pub trait IteratorSpec: Iterator {
 }
 \end{rust}
 Chaque fois que l'on souhaite vérifier du code faisant intervenir un itérateur
-générique \mintinline{rust}{I}, il suffit d'ajouter une contrainte de la forme
-\mintinline{rust}{I: IteratorSpec} et d'implémenter le trait
-\mintinline{rust}{IteratorSpec} pour chaque itérateur de la crate.
+générique \texttt{I}, il suffit d'ajouter une contrainte de la forme
+\texttt{I: IteratorSpec} et d'implémenter le trait
+\texttt{IteratorSpec} pour chaque itérateur de la \emph{crate}.
 
 Malheureusement, il n'est pas possible d'ajouter une telle contrainte sur un
 générique qui figure dans un trait
-déjà défini. Par exemple, le trait \mintinline{rust}{FromIterator} de la
+déjà défini. Par exemple, le trait \texttt{FromIterator} de la
 bibliothèque standard expose la fonction suivante :
 \begin{rust}
 pub trait FromIterator<A>: Sized {
@@ -555,7 +573,7 @@ pub trait FromIterator<A>: Sized {
        where T: IntoIterator<Item = A>;
 }
 \end{rust}
-Pour spécifier une implémentation de \mintinline{rust}{FromIterator}, on
+Pour spécifier une implémentation de \texttt{FromIterator}, on
 souhaiterait modifier\footnote{La bibliothèque \emph{creusot-std} expose
 un \emph{overlay} de la bibliothèque standard qui lui permet d'ajouter des
 spécifications aux fonctions exposées par celle-ci.} ce trait de la façon
@@ -576,17 +594,17 @@ déclaration du trait.
 \subsubsection{Implémentation de \texttt{Drain}}
 
 Le langage Rust \emph{safe} n'interdit pas les fuites mémoire. La bibliothèque
-standard de Rust expose la fonction \mintinline{rust}{std::mem::forget}, qui
+standard de Rust expose la fonction \texttt{std::mem::forget}, qui
 permet de s'assurer que le destructeur d'une variable ne sera pas appelé.
 Certains itérateurs de la bibliothèque standard, comme
-\mintinline{rust}{Vec::drain}, laissent alors le conteneur sous-jacent dans un
+\texttt{Vec::drain}, laissent alors le conteneur sous-jacent dans un
 état qu'il est difficile de spécifier.
 \todo[inline]{Préciser la conséquence pour Creusot et la solution retenue.}
 
-\subsubsection{\emph{Cast} unsafe}
+\subsubsection{\emph{Cast} \emph{unsafe}}
 \label{sec:unsafe-cast}
 
-La crate \emph{IndexMap} expose un type \mintinline{rust}{Slice<K, V>} qui
+La \emph{crate} \emph{IndexMap} expose un type \texttt{Slice<K, V>} qui
 représente une \emph{slice} de paires clé-valeur d'une table de hachage
 ordonnée :
 \begin{rust}
@@ -595,13 +613,13 @@ pub struct Slice<K, V> {
     entries: [Bucket<K, V>],
 }
 \end{rust}
-L'attribut \mintinline{rust}{repr(transparent)} garantit
-que les représentations mémoire de \mintinline{rust}{Slice<K, V>} et de
-\mintinline{rust}{[Bucket<K, V>]} sont identiques. Il est souhaitable de disposer
+L'attribut \texttt{repr(transparent)} garantit
+que les représentations mémoire de \texttt{Slice<K, V>} et de
+\texttt{[Bucket<K, V>]} sont identiques. Il est souhaitable de disposer
 d'une fonction de \emph{cast} d'une \emph{slice} Rust vers
-\mintinline{rust}{Slice<K, V>}. Malheureusement, une telle fonction ne peut être
-écrite en Rust \emph{safe}, car \mintinline{rust}{Slice<K, V>} est un type de
-taille dynamique. La crate \emph{IndexMap} implémente donc ces \emph{casts}
+\texttt{Slice<K, V>}. Malheureusement, une telle fonction ne peut être
+écrite en Rust \emph{safe}, car \texttt{Slice<K, V>} est un type de
+taille dynamique. La \emph{crate} \emph{IndexMap} implémente donc ces \emph{casts}
 avec du code \emph{unsafe}. Par exemple :
 \begin{rust}
 pub(crate) const fn from_slice(entries: &[Bucket<K, V>]) -> &Self {
@@ -618,7 +636,7 @@ limiter la portée de la vérification à certains modules. En effet, on ne
 souhaite pas nécessairement vérifier la totalité de la base de code, dont
 certaines parties ne sont pas vérifiables en l'état. Creusot traduit le code
 Rust vers Coma, le langage intermédiaire de Why3, et dispose d'un attribut
-\mintinline{rust}{trusted} qui a notamment deux effets :
+\texttt{trusted} qui a notamment deux effets :
 \begin{itemize}
   \item le code Coma du bloc annoté n'est pas généré. C'est particulièrement
     utile lorsque ce bloc contient une fonctionnalité de Rust qui n'est pas
@@ -626,29 +644,29 @@ Rust vers Coma, le langage intermédiaire de Why3, et dispose d'un attribut
   \item la spécification éventuelle du bloc est admise comme vraie.
 \end{itemize}
 
-Il est également possible d'utiliser l'attribut \mintinline{rust}{trusted}
+Il est également possible d'utiliser l'attribut \texttt{trusted}
 sur des modules entiers.
 
 Une des limites de l'incrémentalité de Creusot est due au fonctionnement de Rust
 lui-même. Contrairement à d'autres langages de programmation, Rust autorise
 des dépendances cycliques entre les modules. Dans le cas d'\emph{IndexMap}, un
-module \emph{trusted} peut contenir des implémentations de traits ou des
+module \texttt{trusted} peut contenir des implémentations de traits ou des
 contraintes de traits incompatibles avec la vérification d'un autre module.
 
-Le trait \mintinline{rust}{DeepModel} en est une bonne illustration :
-contrairement à \mintinline{rust}{View}, il fournit une égalité logique sur
+Le trait \texttt{DeepModel} en est une bonne illustration :
+contrairement à \texttt{View}, il fournit une égalité logique sur
 les modèles. Dans le cas d'\emph{IndexMap}, il est nécessaire de pouvoir
 comparer les modèles des clés des tables dans les spécifications. Par
-conséquent, la contrainte \mintinline{rust}{DeepModel} doit être propagée dans
-l'ensemble de la crate, y compris dans des modules que nous ne souhaitons pas
+conséquent, la contrainte \texttt{DeepModel} doit être propagée dans
+l'ensemble de la \emph{crate}, y compris dans des modules que nous ne souhaitons pas
 vérifier et qui ne seront donc pas traduits en Coma.
 
 \subsubsection{\emph{Dispatch} dynamique}
 
 Le langage Rust supporte le \emph{dispatch} dynamique au travers des
-types \mintinline{rust}{dyn}. Toutefois, un support complet de cette
+types \texttt{dyn}. Toutefois, un support complet de cette
 fonctionnalité dans Creusot rendrait la logique incohérente, c'est-à-dire
-permettrait de démontrer \mintinline{rust}{false}. L'exemple suivant, extrait
+permettrait de démontrer \texttt{false}. L'exemple suivant, extrait
 de la suite de tests de Creusot, illustre ce problème :
 \begin{rust}
 extern crate creusot_std;
@@ -666,7 +684,7 @@ pub fn unsound() {
 }
 \end{rust}
 Puisqu'on ne peut pas déterminer l'implémentation du trait
-\mintinline{rust}{False}, on n'a d'autre choix que de supposer qu'une telle
+\texttt{False}, on n'a d'autre choix que de supposer qu'une telle
 implémentation existe. Or ce trait n'admet pas d'implémentation valide pour
 Creusot.
 \todo[inline]{Préciser le comportement actuel de Creusot et l'impact sur IndexMap.}
