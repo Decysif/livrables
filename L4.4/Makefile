@@ -1,7 +1,12 @@
-
+SOURCES=main.tex generated.bib extra.bib
 default: main.pdf
 
-main.pdf: main.tex generated.bib extra.bib
+watch:
+	@while ! inotifywait -e modify,create,delete $(SOURCES) 2>/dev/null; do \
+		make; \
+	done
+
+main.pdf: $(SOURCES)
 	pdflatex -interaction=nonstopmode main
 	bibtex main || true
 	pdflatex -interaction=nonstopmode main

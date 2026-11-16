@@ -2,16 +2,15 @@
 
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\frenchsetup{StandardItemLabels=true}
 \usepackage{mathptmx}
 
 \usepackage[a4paper,text={160mm,220mm},centering]{geometry}
 
 \usepackage{hyperref}
-\usepackage{listings}
 \usepackage{graphicx}
 \usepackage[table]{xcolor}
-
-\lstset{basicstyle={\ttfamily}}
 
 \usepackage{todonotes}
 \newenvironment{comment}{\begin{quote}\color{blue}\itshape}{\end{quote}}
@@ -31,6 +30,9 @@
   rulecolor=rulecolor,
   framesep=2mm,
   style=friendly,
+  autogobble,
+  linenos,
+  numbersep=8pt,
 }
 
 \newenvironment{shell}{%
@@ -103,8 +105,8 @@ Benjamin Monate (TrustInSoft)
 \put(145,0){\includegraphics[width=0.1\textwidth]{../images/Logo-France-2030-rouge-bleu.png}}
 \end{picture}
 
-\noindent Le projet Décysif est financé par la Région Île-de-France et par le Gouvernement
-Français dans le cadre du Plan France 2030
+\noindent Le projet Décysif est financé par la Région Île-de-France et par le
+Gouvernement Français dans le cadre du Plan France 2030
 
 \clearpage
 
@@ -159,44 +161,77 @@ perspectives.
 \section{Présentation du cas d'étude}
 \label{sec:case-study}
 
+\subsection{La bibliothèque \emph{IndexMap}}
+
 L'étude a porté sur la bibliothèque Rust
 \href{https://github.com/indexmap-rs/indexmap}{IndexMap}. Cette bibliothèque
-implémente des tables de hachage avec un ordre d'itération indépendant des
-valeurs de hachage des clés. En particulier, l'insertion de nouvelles clés
-ne conduit jamais à un changement dans l'ordre d'itération de la table.
+implémente des tables de hachage dont l'ordre d'itération est indépendant des
+valeurs de hachage des clés : cet ordre correspond à l'ordre d'insertion des
+clés, tant qu'aucune suppression n'est effectuée.
 La crate \emph{IndexMap} est construite au-dessus de la bibliothèque
-\href{https://github.com/rust-lang/hashbrown}{Hashbrown} qui est un
-portage en Rust de la \emph{SwissTable} de Google. C'est
-l'implémentation retenue par la bibliothèque standard de Rust pour ses tables
-de hachage.
-La bibliothèque \emph{IndexMap} est écrite uniquement en Rust pour environ
-3k LLOC.\footnote{L'unité \emph{LLOC} pour \emph{Logical Location} est unité
-de mesure de la taille d'un code qui compte le nombre d'expressions sans tenir
-compte de l'indentation et des commentaires. Nous avons utilisé \texttt{loccount}
-pour évaluer la taille d'\emph{IndexMap}.} L'essentiel de la complexité de
-la base de code réside dans ses itérateurs. Le code bas niveau, et en
-particulier la majorité du code \emph{unsafe}, est situé dans
+\href{https://github.com/rust-lang/hashbrown}{Hashbrown}, qui est un
+portage en Rust de la \emph{SwissTable} de Google. \emph{Hashbrown} est
+également l'implémentation sur laquelle reposent les tables de hachage de la
+bibliothèque standard de Rust.
+La bibliothèque \emph{IndexMap} est écrite uniquement en Rust et compte environ
+3k LLOC.\footnote{L'unité \emph{LLOC}, pour \emph{Logical Lines Of Code}, est
+une unité de mesure de la taille d'un code qui compte le nombre de lignes de code
+sans tenir compte de la mise en forme ni des commentaires. Nous avons utilisé
+\texttt{loccount} pour évaluer la taille d'\emph{IndexMap}.} L'essentiel de la
+complexité de la base de code réside dans ses itérateurs. Le code bas niveau,
+et en particulier la majorité du code \emph{unsafe}, est situé dans
 la crate \emph{Hashbrown}. Le choix de cette bibliothèque pour la présente
-étude est motivée par plusieurs raisons:
+étude est motivé par plusieurs raisons :
 \begin{itemize}
   \item \emph{IndexMap} est très utilisée dans l'écosystème Rust. D'après sa
         \href{https://crates.io/crates/indexmap}{page} sur \emph{crates.io},
         la bibliothèque a été téléchargée plus de 800 millions de fois et est
-        une dépendances de plus de 4000 crates,
-  \item La crate est entièrement écrite en Rust \emph{safe} à l'exception d'une
+        une dépendance de plus de 4\,000 crates ;
+  \item la crate est entièrement écrite en Rust \emph{safe}, à l'exception d'une
         poignée de lignes. Cet aspect est crucial car \emph{Creusot} offre
         un support limité pour la vérification déductive du code \emph{unsafe}.
-        Nous revenons plus bas sur les sections de code \emph{unsafe} de la
-        bibliothèque,
-  \item La crate est d'une taille raisonnable tout en offrant des propriétés
+        Nous revenons sur les sections de code \emph{unsafe} de la
+        bibliothèque à la section~\ref{sec:unsafe-cast} ;
+  \item la crate est d'une taille raisonnable tout en offrant des propriétés
         intéressantes à vérifier sur ses itérateurs.
 \end{itemize}
 
+\subsection{Architecture du code}
+
+L'idée derrière l'implémentation d'\emph{IndexMap} est très simple.
+Une table d'\emph{IndexMap} est constituée de deux parties :
+\begin{itemize}
+  \item un vecteur de \emph{buckets} qui contiennent notamment les paires
+    clé-valeur de la table ;
+  \item une table de hachage de \emph{Hashbrown} qui stocke les indices du
+    vecteur de \emph{buckets}, indexés par la valeur de hachage de la clé
+    correspondante.
+\end{itemize}
+
+Pour itérer sur les éléments de la table, il suffit d'itérer sur le vecteur de
+\emph{buckets}. Cet ordre est donc indépendant des hashs des clés et ne change
+pas tant qu'une clé n'est pas supprimée.
+
+Pour trouver une clé efficacement, il suffit de calculer sa
+valeur de hachage et de récupérer l'index correspondant dans la table de
+\emph{Hashbrown}. Le code d'\emph{IndexMap} est organisé en trois modules :
+\begin{itemize}
+  \item le module \texttt{core} construit et manipule une paire constituée
+    d'un vecteur de \emph{buckets} et d'une table de hachage des indices ;
+  \item le module \texttt{map} implémente au-dessus de \texttt{core} une API
+    similaire aux tables de la bibliothèque standard Rust. C'est en particulier
+    dans ce module que sont implémentés les itérateurs ;
+  \item le module \texttt{set} fait de même pour des ensembles, en s'appuyant
+    sur les tables du module \texttt{map}.
+\end{itemize}
+
+\subsection{Propriétés vérifiées}
+
 L'étude a pour objectif de vérifier que l'itération des tables
-d'\emph{IndexMap} préserve l'ordre d'insertion. La vérification est faîte
+d'\emph{IndexMap} préserve l'ordre d'insertion. La vérification est faite
 sous l'hypothèse que l'implémentation et la spécification de la bibliothèque
 standard Rust et de \emph{Hashbrown} sont correctes.
-Le code suivant illustre la préservation de l'ordre d'insertion:
+Le code suivant illustre la préservation de l'ordre d'insertion :
 \begin{rust}
 let map: IndexMap<i32, i32> = indexmap! {
     1 => 2,
@@ -210,9 +245,8 @@ itertools::assert_equal(v, vec![(1, 2), (7, 1), (2, 2), (3, 3)]);
 \end{rust}
 
 Il est important de noter que l'ordre n'est pas préservé par toutes les
-opérations. En particulier, l'effacement à coût constant avec
-\texttt{swap\_remove} ne préserve pas l'ordre.
-
+opérations. En particulier, la suppression à coût constant avec
+\mintinline{rust}{swap_remove} ne préserve pas l'ordre :
 \begin{rust}
 let mut map: IndexMap<i32, i32> = indexmap! {
     1 => 2,
@@ -225,44 +259,34 @@ let v: Vec<(i32, i32)> = map.into_iter().collect();
 
 itertools::assert_equal(v, vec![(1, 2), (3, 3), (2, 2)]);
 \end{rust}
+À l'inverse, \mintinline{rust}{shift_remove} préserve l'ordre, au prix d'un
+coût linéaire.
 
 Nous avons donc vérifié en priorité les fonctions concernant l'insertion
 d'éléments plutôt que celles permettant de modifier ou supprimer des clés de
-la table. Toutefois, un certain nombres de ces fonctions ont également été
-vérifiées. Notons pour finir que seul la correction partielle a été vérifié.
-La terminaison de certaines fonctions n'est pas aisé avec la version actuelle
-de Creusot. L'idée derrière l'implémentation d'\emph{IndexMap} est très simple.
-Une table d'\emph{IndexMap} est constituée de deux parties:
-\begin{itemize}
-  \item Un vecteur de \emph{buckets} qui contiennent notamment les paires
-    clé-valeur de la table.
-  \item Une table de hachage de \emph{Hashbrown} qui à un \emph{hash} associe
-    un index du vecteur de \emph{buckets}.
-\end{itemize}
+la table. Toutefois, un certain nombre de ces dernières ont également été
+vérifiées.
 
-Pour itérer sur les éléments, il suffit d'itérer sur le vecteur de
-\emph{buckets}. Pour trouver une clé efficacement, il suffit de calculer son
-\emph{hash} et de récupérer l'index dans la table de hachage de
-\emph{Hashbrown}. Le code d'\emph{IndexMap} est organisé en trois modules:
+Notons enfin que seule la correction partielle a été vérifiée : la preuve de
+terminaison de certaines fonctions reste difficile avec la version actuelle
+de Creusot. Par ailleurs, la mémoire n'est pas modélisée et la complexité
+algorithmique n'est pas vérifiée. En particulier, les valeurs de hachage sont
+ignorées dans la majeure partie de la vérification.
+\todo[inline]{Préciser quelles fonctions posent problème pour la terminaison et pourquoi.}
+
+\subsection{Difficultés anticipées}
+
+Les difficultés attendues pour la vérification d'\emph{IndexMap} sont
+multiples :
 \begin{itemize}
-  \item Le module \emph{Core} construit et manipule une paire constituée
-    d'un vecteur de \emph{buckets} et d'une table de hachage des indices.
-  \item Un module \emph{Map} implémente au-dessus de \emph{Core} une API
-    similaire aux maps de la bibliothèque standard Rust. En particulier, c'est
-    dans ce module que sont implémentés les itérateurs.
-  \item Un module \emph{Set} fait la même chose pour des ensembles en utilisant
-    les maps de \emph{Map}.
-\end{itemize}
-Les difficultés attendues pour la vérification d'\emph{IndexMap} sont multiples:
-\begin{itemize}
-  \item Le langage \emph{Rust} est très riche et contient beaucoup de
-        fonctionnalités. Certaines de ces fonctionnalités ne sont pas supportées
-        par \emph{Creusot}, soit par manque de temps pour les implémenter ou
-        parce que leur support est un défi en soi.
-  \item Le support de la bibliothèque standard de Rust dans Creusot est partiel.
-  \item Vérifier un code déjà écrit est souvent plus difficile que
+  \item le langage Rust est très riche et contient beaucoup de
+        fonctionnalités. Certaines d'entre elles ne sont pas supportées
+        par \emph{Creusot}, soit faute de temps pour les implémenter, soit
+        parce que leur support est un défi en soi ;
+  \item le support de la bibliothèque standard de Rust dans Creusot est partiel ;
+  \item vérifier un code déjà écrit est souvent plus difficile que
         d'implémenter et vérifier un programme simultanément. Nous avons cherché
-        à minimiser les modifications apportées au code d'origine mais certaines
+        à minimiser les modifications apportées au code d'origine, mais certaines
         modifications étaient inévitables.
 \end{itemize}
 
@@ -283,22 +307,198 @@ Les difficultés attendues pour la vérification d'\emph{IndexMap} sont multiple
 \label{sec:creusot-application}
 
 Le projet \emph{Creusot} étant activement développé, nous avons utilisé
-plusieurs versions successives du logiciel. Nous avons débuté l'étude sur
-la version 0.7.0. La dernière version utilisée est la 0.10.0.
+plusieurs versions successives du logiciel. Nous avons débuté l'étude avec
+la version 0.7.0 ; la dernière version utilisée est la 0.10.0.
 
 L'objectif principal était de pouvoir appliquer Creusot à la crate
-\emph{IndexMap} en minisant les modifications du code original.
+\emph{IndexMap} en minimisant les modifications du code original.
 
-\subsection{Support de ?Sized pour les modèles}
-Il n'est pas possible d'implémenter le trait `DeepModel` pour un type
-n'ayant pas une taille connue à la compilation.
+\begin{comment}
+  Éléments attendus :
+  \begin{itemize}
+  \item Version de Creusot utilisée
+  \item Méthodologie de spécification et de preuve adoptée
+  \item Description des annotations Creusot ajoutées au code (pré/post-conditions,
+    invariants de boucle, etc.)
+  \item Résultats de preuve obtenus (obligations de preuve générées,
+    taux de preuve automatique, prouveurs utilisés et temps de preuve)
+  \item Difficultés rencontrées et solutions apportées
+  \item Limitations de l'outil identifiées
+  \end{itemize}
+\end{comment}
 
-\subsection{Contraintes impossibles sur certains génériques}
+\subsection{Mise en place de l'environnement}
+
+L'installation de Creusot a beaucoup évolué durant l'étude. Creusot repose
+sur une pile logicielle importante (\emph{Why3}, \emph{Why3find},
+prouveurs SMT, chaînes de compilation OCaml et Rust, etc.) et
+requiert une extension pour Cargo baptisée \emph{cargo-creusot} ainsi qu'une
+bibliothèque \emph{creusot-std} contenant les spécifications de la bibliothèque
+standard de Rust. Son installation a toutefois été facilitée par l'écriture
+d'un script d'installation et d'une dérivation \emph{Nix} par l'équipe de
+développement de Creusot.
+
+Lorsque \emph{Cargo}, \emph{opam} et \emph{curl} sont disponibles, il suffit
+d'exécuter le script \texttt{./INSTALL} à la racine du dépôt de Creusot.
+Une autre solution consiste à créer un shell \emph{Nix} contenant les outils
+de Creusot :
+\begin{shell}
+$ nix shell "github:creusot-rs/creusot"
+\end{shell}
+Cette commande peut prendre un temps important, car elle compile les
+différents prouveurs.
+Plus d'informations sont disponibles dans la documentation officielle
+de Creusot (cf. \url{https://guide.creusot.rs/installation.html}).
+
+Une version d'Alt-Ergo 2.4 sous licence libre a également été distribuée à
+la demande des développeurs de Creusot, afin de faciliter son utilisation dans
+le projet :
+\begin{shell}
+$ nix shell "github:creusot-rs/creusot#free"
+\end{shell}
+\todo[inline]{Préciser la licence et la raison de cette distribution.}
+
+L'équipe Creusot travaille actuellement sur une distribution binaire afin de
+rendre l'installation du projet rapide et facile.
+
+\subsection{Spécification du code}
+
+La spécification du code comporte deux parties :
+\begin{itemize}
+\item l'axiomatisation de la crate \emph{Hashbrown} ;
+\item l'ajout de spécifications à la crate \emph{IndexMap}.
+\end{itemize}
+
+\begin{comment}
+  Décrire la méthodologie de spécification adoptée, les annotations
+  ajoutées, les choix effectués. Décrire en particulier le modèle
+  logique d'une table (par exemple une séquence de paires clé-valeur).
+\end{comment}
+
+\subsection{Résultats de preuve}
+
+\begin{comment}
+  Présenter les résultats de preuve : nombre d'obligations de preuve,
+  taux de réussite, prouveurs utilisés, temps de preuve, etc.  Utiliser
+  des tableaux de statistiques comme dans les livrables L1.1 et L2.1.
+\end{comment}
+
+\subsection{Difficultés rencontrées}
+
+\subsubsection{Support partiel de la syntaxe Rust}
+
+Creusot prend en entrée le MIR du langage Rust et le convertit
+dans un langage dédié à la spécification dénommé COMA. Cette transformation ne
+couvre pas la totalité du MIR généré par les
+dernières versions du compilateur Rust. Dans ce cas, Creusot
+panique et produit une trace de son exécution sous la forme
+d'un fichier textuel. Cette trace n'est exploitable qu'avec une connaissance
+suffisante de l'architecture de Creusot ou du MIR en question car la ligne
+de code source responsable de l'erreur n'est pas rapportée.
+
+En pratique, il faut généralement procéder par dichotomie afin d'incriminer la
+bonne ligne de code. La macro `trusted` permet d'exclure des modules entiers
+mais une fois que le souci a été circonscrit à un module donné, il faut le plus
+souvent commenter une partie du code, ce qui est particulièrement fastidieux.
+
+Dans la majorité des cas, une simple transformation du code original a permis
+de contourner la limitation. Parfois, la transformation était un peu plus
+complexe du fait du \emph{borrow checker}.
+
+Par exemple, le filtrage par motif sur les tableaux n'est pas supporté par Creusot. Il
+est facile de contourner cette limitation en écrivant le code sans filtrage,
+à l'aide des fonctions \mintinline{rust}{get}, \mintinline{rust}{get_mut}
+et \mintinline{rust}{split_at_mut} lorsqu'il faut convaincre le
+\emph{borrow checker}. Dans les sources originales, on peut ainsi trouver
+le filtrage suivant:
+\begin{rust}
+match self.indices.get_disjoint_mut(
+    [self.entries[a].hash.get(), self.entries[b].hash.get()],
+    move |i, &x| if i == 0 { x == a } else { x == b },
+) {
+    [Some(ref_a), Some(ref_b)] => {
+        mem::swap(ref_a, ref_b);
+        self.entries.swap(a, b);
+    }
+    ...
+}
+\end{rust}
+Ce filtrage est fait sur des tableaux mais Creusot ne supporte pas cette
+syntaxe pour l'instant. Heureusement, il peut être réécrit avec un filtrage
+usuel de la façon suivante:
+\begin{rust}
+let mut r = self.indices.get_disjoint_mut(
+    [self.entries[a].hash.get(), self.entries[b].hash.get()],
+    move |i, &x| if i == 0 { x == a } else { x == b },
+);
+let (r1, r2) = r.split_at_mut(1);
+
+match (r1.get_mut(0), r2.get_mut(0)) {
+    (Some(Some(ref_a)), Some(Some(ref_b))) => {
+        mem::swap(ref_a, ref_b);
+        self.entries.swap(a, b);
+    }
+    ...
+}
+\end{rust}
+
+\subsubsection{Invariants de types et résolutions précoces}
+
+Creusot permet de spécifier des invariants de type à travers le trait
+\texttt{Invariant}. Pour un type \texttt{T}, l'invariant de \texttt{T} est
+supposé satisfait pour chaque argument \texttt{self} de type \texttt{T},
+\texttt{\&T} ou \texttt{\&mut T} et il est vérifié lors de
+la résolution de l'emprunt mutable. Ce dernier point conduit à des comportements
+peu intuitif lorsqu'une preuve ne passe pas. Considérons l'exemple suivant:
+
+\begin{rust}
+pub(crate) struct Foo(pub(crate) i32);
+
+impl Invariant for Foo {
+    #[logic(open(crate))]
+    fn invariant(self) -> bool {
+        pearlite! { self.0@ >= 0 }
+    }
+}
+
+impl Foo {
+    fn foo(&mut self) {
+        let mut r = &mut self.0;
+        *r -= 1;
+        proof_assert!(self.0@ >= 0);
+    }
+}
+\end{rust}
+
+La fonction \texttt{foo} ne devrait pas satisfaire l'invariant en sortie puisque
+qu'il est faux que \texttt{self.0} est positif en sortie si \texttt{self.0}
+est nul en entrée. Creusot ne parvient pas à prouver l'invariant mais
+l'assertion est lui validé. Toutefois en prolongeant artificiellement le
+\emph{lifetime} de \texttt{self}:
+
+\begin{rust}
+fn foo(&mut self) {
+    let mut r = &mut self.0;
+    *r -= 1;
+    proof_assert!(self.0@ >= 0);
+    let _ = self.0;
+}
+\end{rust}
+
+l'assertion n'est plus prouvée. Dans la première version de \texttt{foo},
+l'emprunt \texttt{self} est résolu juste avant l'assertion et il est ensuite
+inséré dans le contexte de preuve de l'assertion. Ce comportement est
+particulièrement contreintuitif lorsqu'on insère par inadvertance un lemme
+après la résolution de l'emprunt.
+
+\subsubsection{Invariants de types et fonctions privées}
+
+\subsubsection{Contraintes impossibles sur certains génériques}
 
 Afin de spécifier l'implémentation de certains traits de la
 bibliothèque standard, la bibliothèque \emph{creusot-std} expose des extensions
-de ces derniers. Par exemple le trait \mintinline{rust}{Iterator} est étendu par
-le trait \mintinline{rust}{IteratorSpec} défini de la façon suivante:
+de ces derniers. Par exemple, le trait \mintinline{rust}{Iterator} est étendu par
+le trait \mintinline{rust}{IteratorSpec}, défini de la façon suivante :
 \begin{rust}
 pub trait IteratorSpec: Iterator {
     #[logic(prophetic)]
@@ -320,7 +520,7 @@ générique \mintinline{rust}{I}, il suffit d'ajouter une contrainte de la forme
 Malheureusement, il n'est pas possible d'ajouter une telle contrainte sur un
 générique qui figure dans un trait
 déjà défini. Par exemple, le trait \mintinline{rust}{FromIterator} de la
-bibliothèque standard expose la fonction suivante
+bibliothèque standard expose la fonction suivante :
 \begin{rust}
 pub trait FromIterator<A>: Sized {
     fn from_iter<T>(iter: T) -> Self
@@ -330,175 +530,99 @@ pub trait FromIterator<A>: Sized {
 Pour spécifier une implémentation de \mintinline{rust}{FromIterator}, on
 souhaiterait modifier\footnote{La bibliothèque \emph{creusot-std} expose
 un \emph{overlay} de la bibliothèque standard qui lui permet d'ajouter des
-spécifications sur les fonctions exposées par celle-ci.} ce trait de la façon
-suivante
+spécifications aux fonctions exposées par celle-ci.} ce trait de la façon
+suivante :
 \begin{rust}
 pub trait FromIterator<A>: Sized {
     fn from_iter<T>(iter: T) -> Self
-       where T: IntoIterator<Item = A> + IteratorSpec<T::Item>;
+       where T: IntoIterator<Item = A>,
+             T::IntoIter: IteratorSpec;
 }
 \end{rust}
-Une telle modification est interdite par le langage Rust.
+Une telle modification est impossible : l'\emph{overlay} ne permet pas de
+modifier la signature d'un trait de la bibliothèque standard, et Rust interdit
+qu'une implémentation impose des contraintes plus fortes que celles de la
+déclaration du trait.
+\todo[inline]{Décrire le contournement adopté.}
 
-\subsection{Implémentation de Drain}
+\subsubsection{Implémentation de \texttt{Drain}}
 
-Le langage safe de Rust n'interdit pas les fuites mémoires. La bibliothèque
-standard de Rust expose la fonction \mintinline{rust}{std::mem::forget} qui
-permet de s'assurer que le destructeur d'une variable ne sera pas appelée.
-Malheureusement, certains itérateurs de la bibliothèque standard ont un
-comportement indéfini en présence d'une fuite mémoire.
+Le langage Rust \emph{safe} n'interdit pas les fuites mémoire. La bibliothèque
+standard de Rust expose la fonction \mintinline{rust}{std::mem::forget}, qui
+permet de s'assurer que le destructeur d'une variable ne sera pas appelé.
+Certains itérateurs de la bibliothèque standard, comme
+\mintinline{rust}{Vec::drain}, laissent alors le conteneur sous-jacent dans un
+état qu'il est difficile de spécifier.
+\todo[inline]{Préciser la conséquence pour Creusot et la solution retenue.}
 
-\subsection{DeepModel pour les types de taille dynamique}
+\subsubsection{\emph{Cast} unsafe}
+\label{sec:unsafe-cast}
 
-L'usage du langage Rust lui-même pour décrire les modèles des structures
-manipulées peut conduire à des limitations surprenantes. Par exemple,
-l'implémentation du trait \mintinline{rust}{DeepModel} pour un type
-\mintinline{rust}{T} nécessite que ce dernier ait une taille connue à la
-compilation. Cela tient au fait que le fonction \mintinline{rust}{deep_model}
-produisant le modèle de \mintinline{rust}{T} utilise un passage par valeur:
-\begin{rust}
-pub trait DeepModel {
-    type DeepModelTy;
-    #[logic]
-    fn deep_model(self) -> Self::DeepModelTy;
-}
-\end{rust}
-Dans le cas d'\emph{IndexMap}, cette limitation empêchait l'implémentation
-de modèles pour les \emph{slices}.
-
-\subsection{Cast unsafe}
-
-La crate `IndexMap` expose un type `Slice<K, V>` qui représente une slice de
-pairs clé-valeur d'une table de hachage ordonnée.
+La crate \emph{IndexMap} expose un type \mintinline{rust}{Slice<K, V>} qui
+représente une \emph{slice} de paires clé-valeur d'une table de hachage
+ordonnée :
 \begin{rust}
 #[repr(transparent)]
 pub struct Slice<K, V> {
     entries: [Bucket<K, V>],
 }
 \end{rust}
-L'utilisation de l'attribut \mintinline{rust}{repr(transparent)} garantit
-que la représentation mémoire de \mintinline{rust}{Slice<K, V>} et
-\mintinline{rust}{[Bucket<K, V>]} sont identiques. Il est désirable de disposer
-d'une fonction de \emph{cast} d'une slice Rust vers \mintinline{rust}{Slice<K, V>}.
-Malheureusement, une telle fonction ne peut être écrite en Rust safe du fait
-qu'une slice n'a pas de taille connue à la compilation. La crate
-\emph{IndexMap} implémente donc des fonctions de \emph{cast} avec du code unsafe.
-Par exemple,
+L'attribut \mintinline{rust}{repr(transparent)} garantit
+que les représentations mémoire de \mintinline{rust}{Slice<K, V>} et de
+\mintinline{rust}{[Bucket<K, V>]} sont identiques. Il est souhaitable de disposer
+d'une fonction de \emph{cast} d'une \emph{slice} Rust vers
+\mintinline{rust}{Slice<K, V>}. Malheureusement, une telle fonction ne peut être
+écrite en Rust \emph{safe}, car \mintinline{rust}{Slice<K, V>} est un type de
+taille dynamique. La crate \emph{IndexMap} implémente donc ces \emph{casts}
+avec du code \emph{unsafe}. Par exemple :
 \begin{rust}
-    pub(crate) const fn from_slice(entries: &[Bucket<K, V>]) -> &Self {
-        unsafe { &*(entries as *const [Bucket<K, V>] as *const Self) }
-    }
+pub(crate) const fn from_slice(entries: &[Bucket<K, V>]) -> &Self {
+    unsafe { &*(entries as *const [Bucket<K, V>] as *const Self) }
+}
 \end{rust}
-Sans un modèle mémoire de Rust, il ne me semble pas possible de vérifier
-la valider de ces \emph{casts}.
+Sans modèle mémoire de Rust, il ne nous semble pas possible de vérifier
+la validité de ces \emph{casts}.
 
-\subsection{Incrémentalité}
+\subsubsection{Incrémentalité}
 
 Lorsqu'on vérifie une base de code déjà écrite, il est important de pouvoir
-limiter la portée de la vérification à certains modules. En effet, on ne souhaite
-pas nécessaire vérifier la totalité de la base de code ou certaines parties ne
-sont pas vérifiables en l'état. Creusot dispose d'un attribut \mintinline{rust}{trusted}
-qui a notamment deux effets:
+limiter la portée de la vérification à certains modules. En effet, on ne
+souhaite pas nécessairement vérifier la totalité de la base de code, dont
+certaines parties ne sont pas vérifiables en l'état. Creusot traduit le code
+Rust vers Coma, le langage intermédiaire de Why3, et dispose d'un attribut
+\mintinline{rust}{trusted} qui a notamment deux effets :
 \begin{itemize}
-  \item Ne pas générer le Coma du bloc. C'est particulièrement utile lorsque
-    ce bloc de code contient une fonctionnalité de Rust qui n'est pas géré
-    par Creusot.
-  \item En présence d'une spécification, celle-ci est admise comme vraie.
+  \item le code Coma du bloc annoté n'est pas généré. C'est particulièrement
+    utile lorsque ce bloc contient une fonctionnalité de Rust qui n'est pas
+    gérée par Creusot ;
+  \item la spécification éventuelle du bloc est admise comme vraie.
 \end{itemize}
 
 Il est également possible d'utiliser l'attribut \mintinline{rust}{trusted}
 sur des modules entiers.
 
-Une des limites de l'incrémentalité de Creusot est dû au fonctionnement de Rust
+Une des limites de l'incrémentalité de Creusot est due au fonctionnement de Rust
 lui-même. Contrairement à d'autres langages de programmation, Rust autorise
-des dépendences cycliques entre les modules. Dans le cas d'IndexMap, un module
-\emph{trusted} peut contenir des implémentations de traits ou des contraintes
-de traits incompatibles avec la vérification d'un autre module.
+des dépendances cycliques entre les modules. Dans le cas d'\emph{IndexMap}, un
+module \emph{trusted} peut contenir des implémentations de traits ou des
+contraintes de traits incompatibles avec la vérification d'un autre module.
 
-Un bon exemple est celui-ci du trait \emph{DeepModel} qui permet d'implémenter
-un ordre logique entre les modèles contrairement aux vues \emph{View}. Dans le
-cas d'\emph{IndexMap}, il est nécessaire de pouvoir comparer les modèles des
-clés de tables dans les spécifications. Par conséquent, la contrainte
-\emph{DeepModel} doit être propagée dans l'ensemble de la crate, y compris
-dans des modules que nous ne souhaitons pas vérifier et qui ne seront donc
-pas traduit en coma.
+Le trait \mintinline{rust}{DeepModel} en est une bonne illustration :
+contrairement à \mintinline{rust}{View}, il fournit une égalité logique sur
+les modèles. Dans le cas d'\emph{IndexMap}, il est nécessaire de pouvoir
+comparer les modèles des clés des tables dans les spécifications. Par
+conséquent, la contrainte \mintinline{rust}{DeepModel} doit être propagée dans
+l'ensemble de la crate, y compris dans des modules que nous ne souhaitons pas
+vérifier et qui ne seront donc pas traduits en Coma.
 
-\begin{comment}
-  Éléments attendus :
-  \begin{itemize}
-  \item Version de Creusot utilisée
-  \item Méthodologie de spécification et de preuve adoptée
-  \item Description des annotations Creusot ajoutées au code (pré/post-conditions,
-    invariants de boucle, etc.)
-  \item Résultats de preuve obtenus (obligations de preuve générées,
-    taux de preuve automatique, prouveurs utilisés et temps de preuve)
-  \item Difficultés rencontrées et solutions apportées
-  \item Limitations de l'outil identifiées
-  \end{itemize}
-\end{comment}
+\subsubsection{\emph{Dispatch} dynamique}
 
-\subsection{Mise en place de l'environnement}
-
-L'installation de Creusot a beaucoup évoluée durant l'étude. Ce dernier utilise
-une pile logicielle importante (\emph{Why3}, \emph{Why3find},
-\emph{prouveurs SMT}, chaîne de compilation OCaml et Rust, ...) et
-requière une extension pour Cargo baptisée \emph{cargo-creusot} et une
-bibliothèque \emph{creusot-std} contenant les spécifications de la bilbiothèque
-standard de Rust. Son installation a toutefois été facilitée par l'écriture
-d'un script d'installation et d'une dérivation \emph{Nix} par l'équipe de
-développement de Creusot.
-
-Si vous disposez déjà de \emph{Cargo}, \emph{opam} et \emph{curl} sur votre
-ordinateur, vous pouvez exécuter le script \texttt{./INSTALL} à la racine du projet
-pour installer Creusot.
-Une autre solution consiste à créer un shell \emph{Nix} avec les outils
-Creusot. Il suffit de taper
-\begin{shell}
-$ nix shell "github:creusot-rs/creusot"
-\end{shell}
-Notez que cette commande mettra un temps important car elle doit compiler les
-différents solveurs.
-Plus d'informations sont disponibles dans la documentation officielle
-de Creusot (cf. \url{https://guide.creusot.rs/installation.html}).
-
-Une release libre d'Alt-Ergo 2.4 a également été distribuée à la demande des
-développeurs de Creusot afin de faciliter son utilisation dans le projet.
-\begin{shell}
-$ nix shell "github:creusot-rs/creusot#free"
-\end{shell}
-
-L'équipe Creusot travaille actuellement sur un bundle binaire afin de rendre
-l'installation du projet rapide et facile.
-
-\subsection{Spécification du code}
-
-La spécification du code comporte deux parties:
-\begin{itemize}
-\item L'axiomatisation de la crate \emph{Hashbrown},
-\item L'ajout de spécifications sur la crate \emph{IndexMap},
-\end{itemize}
-
-\begin{comment}
-  Décrire la méthodologie de spécification adoptée, les annotations
-  ajoutées, les choix effectués.
-\end{comment}
-
-\subsection{Résultats de preuve}
-
-\begin{comment}
-  Présenter les résultats de preuve : nombre d'obligations de preuve,
-  taux de réussite, prouveurs utilisés, temps de preuve, etc.  Utiliser
-  des tableaux de statistiques comme dans les livrables L1.1 et L2.1.
-\end{comment}
-
-\subsection{Difficultés rencontrées}
-
-\begin{itemize}
-\item Le langage Rust supporte le \emph{dynamic dispatch} au travers des
-  types \emph{dyn}. Toutefois, un support complet de cette fonctionnalité dans
-  Creusot permet l'introduction du faux dans une démonstration.
-  Le script suivant extrait de la suite de tests de Creusot illustre le souci
-  \begin{rust}
+Le langage Rust supporte le \emph{dispatch} dynamique au travers des
+types \mintinline{rust}{dyn}. Toutefois, un support complet de cette
+fonctionnalité dans Creusot rendrait la logique incohérente, c'est-à-dire
+permettrait de démontrer \mintinline{rust}{false}. L'exemple suivant, extrait
+de la suite de tests de Creusot, illustre ce problème :
+\begin{rust}
 extern crate creusot_std;
 use creusot_std::prelude::*;
 
@@ -512,64 +636,33 @@ pub trait False {
 pub fn unsound() {
     proof_assert! { forall<x: dyn False> x.falso() == () }
 }
-  \end{rust}
-Puisqu'on ne peut déterminer l'implémentation du trait False, on n'a
-d'autre choix que de supposer qu'une telle implémentation existe. Or ce
-trait n'admet pas d'implémentation valide pour Creusot.
-\item Certains `logic reborrow` refusé qui force l'introduction de
-      quantificateurs. Par exemple:
-      \begin{rust}
-        #[requires(p(&mut self.0))]
-        fn foo(&mut self);
-      \end{rust}
-      est refusé et il faut plutôt écrire
-      \begin{rust}
-        #[requires(forall<x: &mut T> p(&mut self.0))]
-        fn foo(&mut self);
-      \end{rust}
-\item
-Le filtrage sur les valeurs de type tableaux n'est pas supporté par Creusot. Il
-est facile de contourner cette limitation en écrivant le code sans le filtrage
-à l'aide de \texttt{get}, \texttt{get\_mut} et des fonctions
-\texttt{split\_at\_mut} lorsqu'il faut convaincre le borrow checker. Par exemple,
-    \begin{rust}
-        match self.indices.get_disjoint_mut(
-            [self.entries[a].hash.get(), self.entries[b].hash.get()],
-            move |i, &x| if i == 0 { x == a } else { x == b },
-        ) {
-            [Some(ref_a), Some(ref_b)] => {
-                mem::swap(ref_a, ref_b);
-                self.entries.swap(a, b);
-            }
-            ...
-        }
-    \end{rust}
-peut être réécrit de la façon suivante:
-    \begin{rust}
-        let mut r = self.indices.get_disjoint_mut(
-            [self.entries[a].hash.get(), self.entries[b].hash.get()],
-            move |i, &x| if i == 0 { x == a } else { x == b },
-        );
-        let (r1, r2) = r.split_at_mut(1);
+\end{rust}
+Puisqu'on ne peut pas déterminer l'implémentation du trait
+\mintinline{rust}{False}, on n'a d'autre choix que de supposer qu'une telle
+implémentation existe. Or ce trait n'admet pas d'implémentation valide pour
+Creusot.
+\todo[inline]{Préciser le comportement actuel de Creusot et l'impact sur IndexMap.}
 
-        match (r1.get_mut(0), r2.get_mut(1)) {
-            (Some(Some(ref_a)), Some(Some(ref_b))) => {
-                mem::swap(ref_a, ref_b);
-                self.entries.swap(a, b);
-            }
-            _ => panic!("indices not found"),
-        }
-    \end{rust}
+\subsubsection{Réemprunts dans les spécifications}
 
-\end{itemize}
+Certains réemprunts (\emph{reborrows}) dans les spécifications sont refusés,
+ce qui oblige à introduire des quantificateurs. Par exemple :
+\begin{rust}
+#[requires(p(&mut self.0))]
+fn foo(&mut self);
+\end{rust}
+est refusé, et il faut plutôt écrire :
+\begin{rust}
+#[requires(forall<x: &mut T> p(&mut self.0))]
+fn foo(&mut self);
+\end{rust}
+\todo[inline]{Corriger l'exemple : la variable \texttt{x} n'est pas utilisée.}
 
-On ne modèlise pas la mémoire et on ne vérifie pas la complexité algorithmique.
-En particulier, les hashs sont ignorés dans la majorité de la vérification.
+\subsubsection{Pistes d'amélioration}
 
-TODO:
-Il pourrait être intéressant d'avoir deux notions d'invariants pour les types.
-Des invariants qui sont vérifiés uniquement dans les fonctions publiques et
-les autres.
+\todo[inline]{Il serait utile de distinguer deux notions d'invariant de type :
+des invariants vérifiés uniquement aux frontières de l'API publique, et des
+invariants vérifiés partout.}
 
 \begin{comment}
   Décrire les difficultés rencontrées lors de l'application de Creusot,
