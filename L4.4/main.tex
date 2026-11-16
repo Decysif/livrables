@@ -65,7 +65,8 @@
 \put(-10,30){\includegraphics[height=12mm]{../images/TIS-logo.png}}
 \put(-10,11){\includegraphics[height=22mm]{../images/adacore.png}}
 \put(-6,0){\includegraphics[height=12mm]{../images/logo_ocamlpro.png}}
-\put(125,30){\includegraphics[height=10mm]{../images/Universite_Paris_Saclay_logo.png}}
+\put(125,30){%
+  \includegraphics[height=10mm]{../images/Universite_Paris_Saclay_logo.png}}
 \put(127,12){\includegraphics[height=16mm]{../images/cnrs.png}}
 \put(123,0){\includegraphics[height=12mm]{../images/logo-inria-reduced.png}}
 \end{picture}
@@ -101,8 +102,11 @@ Benjamin Monate (TrustInSoft)
 
 \noindent\begin{picture}(140,30)
 \put(0,0){\includegraphics[width=0.3\textwidth]{../images/Logo_Bpifrance.png}}
-\put(70,0){\includegraphics[width=0.3\textwidth]{../images/LOGO_RIDF_2019_COULEUR.png}}
-\put(145,0){\includegraphics[width=0.1\textwidth]{../images/Logo-France-2030-rouge-bleu.png}}
+\put(70,0){%
+  \includegraphics[width=0.3\textwidth]{../images/LOGO_RIDF_2019_COULEUR.png}}
+\put(145,0){%
+  \includegraphics[width=0.1\textwidth]%
+    {../images/Logo-France-2030-rouge-bleu.png}}
 \end{picture}
 
 \noindent Le projet Décysif est financé par la Région Île-de-France et par le
@@ -175,25 +179,25 @@ portage en Rust de la \emph{SwissTable} de Google. \emph{Hashbrown} est
 bibliothèque standard de Rust.
 La bibliothèque \emph{IndexMap} est écrite uniquement en Rust et compte environ
 3k LLOC.\footnote{L'unité \emph{LLOC}, pour \emph{Logical Lines Of Code}, est
-une unité de mesure de la taille d'un code qui compte le nombre de lignes de code
-sans tenir compte de la mise en forme ni des commentaires. Nous avons utilisé
-\texttt{loccount} pour évaluer la taille d'\emph{IndexMap}.} L'essentiel de la
-complexité de la base de code réside dans ses itérateurs. Le code bas niveau,
-et en particulier la majorité du code \emph{unsafe}, est situé dans
-la \emph{crate} \emph{Hashbrown}. Le choix de cette bibliothèque pour la présente
-étude est motivé par plusieurs raisons :
+une unité de mesure de la taille d'un code qui compte le nombre de lignes de
+code sans tenir compte de la mise en forme ni des commentaires. Nous avons
+utilisé \texttt{loccount} pour évaluer la taille d'\emph{IndexMap}.}
+L'essentiel de la complexité de la base de code réside dans ses itérateurs. Le
+code bas niveau, et en particulier la majorité du code \emph{unsafe}, est situé
+dans la \emph{crate} \emph{Hashbrown}. Le choix de cette bibliothèque pour la
+présente étude est motivé par plusieurs raisons :
 \begin{itemize}
   \item \emph{IndexMap} est très utilisée dans l'écosystème Rust. D'après sa
         \href{https://crates.io/crates/indexmap}{page} sur \emph{crates.io},
         la bibliothèque a été téléchargée plus de 800 millions de fois et est
         une dépendance de plus de 4\,000 \emph{crates} ;
-  \item la \emph{crate} est entièrement écrite en Rust \emph{safe}, à l'exception d'une
-        poignée de lignes. Cet aspect est crucial car \emph{Creusot} offre
-        un support limité pour la vérification déductive du code \emph{unsafe}.
-        Nous revenons sur les sections de code \emph{unsafe} de la
-        bibliothèque à la section~\ref{sec:unsafe-cast} ;
-  \item la \emph{crate} est d'une taille raisonnable tout en offrant des propriétés
-        intéressantes à vérifier sur ses itérateurs.
+  \item la \emph{crate} est entièrement écrite en Rust \emph{safe}, à
+        l'exception d'une poignée de lignes. Cet aspect est crucial car
+        \emph{Creusot} offre un support limité pour la vérification déductive
+        du code \emph{unsafe}. Nous revenons sur les sections de code
+        \emph{unsafe} de la bibliothèque à la section~\ref{sec:unsafe-cast} ;
+  \item la \emph{crate} est d'une taille raisonnable tout en offrant des
+        propriétés intéressantes à vérifier sur ses itérateurs.
 \end{itemize}
 
 \subsection{Architecture du code}
@@ -209,8 +213,8 @@ Une table d'\emph{IndexMap} est constituée de deux parties :
 \end{itemize}
 
 Pour itérer sur les éléments de la table, il suffit d'itérer sur le vecteur de
-\emph{buckets}. Cet ordre est donc indépendant des valeurs de hachage des clés et ne change
-pas tant qu'une clé n'est pas supprimée.
+\emph{buckets}. Cet ordre est donc indépendant des valeurs de hachage des clés
+et ne change pas tant qu'une clé n'est pas supprimée.
 
 Pour trouver une clé efficacement, il suffit de calculer sa
 valeur de hachage et de récupérer l'index correspondant dans la table de
@@ -272,7 +276,6 @@ terminaison de certaines fonctions reste difficile avec la version actuelle
 de Creusot. Par ailleurs, la mémoire n'est pas modélisée et la complexité
 algorithmique n'est pas vérifiée. En particulier, les valeurs de hachage sont
 ignorées dans la majeure partie de la vérification.
-\todo[inline]{Préciser quelles fonctions posent problème pour la terminaison et pourquoi.}
 
 \subsection{Difficultés anticipées}
 
@@ -283,11 +286,12 @@ multiples :
         fonctionnalités. Certaines d'entre elles ne sont pas supportées
         par \emph{Creusot}, soit faute de temps pour les implémenter, soit
         parce que leur support est un défi en soi ;
-  \item le support de la bibliothèque standard de Rust dans Creusot est partiel ;
+  \item le support de la bibliothèque standard de Rust dans Creusot est
+        partiel ;
   \item vérifier un code déjà écrit est souvent plus difficile que
-        d'implémenter et vérifier un programme simultanément. Nous avons cherché
-        à minimiser les modifications apportées au code d'origine, mais certaines
-        modifications étaient inévitables.
+        d'implémenter et vérifier un programme simultanément. Nous avons
+        cherché à minimiser les modifications apportées au code d'origine, mais
+        certaines modifications étaient inévitables.
 \end{itemize}
 
 \begin{comment}
@@ -318,8 +322,8 @@ L'objectif principal était de pouvoir appliquer Creusot à la \emph{crate}
   \begin{itemize}
   \item Version de Creusot utilisée
   \item Méthodologie de spécification et de preuve adoptée
-  \item Description des annotations Creusot ajoutées au code (pré/post-conditions,
-    invariants de boucle, etc.)
+  \item Description des annotations Creusot ajoutées au code
+    (pré/post-conditions, invariants de boucle, etc.)
   \item Résultats de preuve obtenus (obligations de preuve générées,
     taux de preuve automatique, prouveurs utilisés et temps de preuve)
   \item Difficultés rencontrées et solutions apportées
@@ -340,8 +344,8 @@ développement de Creusot.
 
 Lorsque \emph{Cargo}, \emph{opam} et \emph{curl} sont disponibles, il suffit
 d'exécuter le script \texttt{./INSTALL} à la racine du dépôt de Creusot.
-Une autre solution consiste à créer un \emph{shell} \emph{Nix} contenant les outils
-de Creusot :
+Une autre solution consiste à créer un \emph{shell} \emph{Nix} contenant les
+outils de Creusot :
 \begin{shell}
 $ nix shell "github:creusot-rs/creusot"
 \end{shell}
@@ -396,20 +400,20 @@ suffisante de l'architecture de Creusot ou du MIR en question car la ligne
 de code source responsable de l'erreur n'est pas rapportée.
 
 En pratique, il faut généralement procéder par dichotomie afin d'incriminer la
-bonne ligne de code. La macro \texttt{trusted} permet d'exclure des modules entiers
-mais une fois que le souci a été circonscrit à un module donné, il faut le plus
-souvent commenter une partie du code, ce qui est particulièrement fastidieux.
+bonne ligne de code. La macro \texttt{trusted} permet d'exclure des modules
+entiers mais une fois que le souci a été circonscrit à un module donné, il faut
+le plus souvent commenter une partie du code, ce qui est particulièrement
+fastidieux.
 
 Dans la majorité des cas, une simple transformation du code original a permis
 de contourner la limitation. Parfois, la transformation était un peu plus
 complexe du fait du \emph{borrow checker}.
 
-Par exemple, le filtrage par motif sur les tableaux n'est pas supporté par Creusot. Il
-est facile de contourner cette limitation en écrivant le code sans filtrage,
-à l'aide des fonctions \texttt{get}, \texttt{get\_mut}
-et \texttt{split\_at\_mut} lorsqu'il faut convaincre le
-\emph{borrow checker}. Dans les sources originales, on peut ainsi trouver
-le filtrage suivant:
+Par exemple, le filtrage par motif sur les tableaux n'est pas supporté par
+Creusot. Il est facile de contourner cette limitation en écrivant le code sans
+filtrage, à l'aide des fonctions \texttt{get}, \texttt{get\_mut} et
+\texttt{split\_at\_mut} lorsqu'il faut convaincre le \emph{borrow checker}.
+Dans les sources originales, on peut ainsi trouver le filtrage suivant:
 \begin{rust}
 match self.indices.get_disjoint_mut(
     [self.entries[a].hash.get(), self.entries[b].hash.get()],
@@ -496,16 +500,29 @@ finale \texttt{\^{}self} est supposé en entrée de la fonction, ce qui suffit
 de résolution échoue. Ce comportement est particulièrement contre-intuitif
 lorsqu'on insère par inadvertance un lemme après la résolution de l'emprunt.
 
+De plus comme \texttt{inv(\^{}self)} est supposé vrai, si le prouveur est
+capable de prouver \texttt{!inv(*self)} au moment de la résolution de l'emprunt,
+il sera capable de prouver n'importe quoi par la suite. Par exemple
+\begin{rust}
+#[requires(*self.0@ == 0)]
+fn foo(&mut self) {
+    let r = &mut self.0;
+    *r -= 1;
+    proof_assert!(false);
+}
+\end{rust}
+la dernière assertion est prouvée aisément.
+
 \subsubsection{Invariants de types et fonctions privées}
 
 Dans IndexMap, il est fréquent qu'un invariant soit satisfait par les
 arguments \texttt{self} des fonctions publiques mais ne soit pas satisfait
 par les arguments \texttt{self} des fonctions privées. Par exemple, le
 type \texttt{Core<K, V>} contient une table de hachage d'index et un vecteur
-de \emph{buckets}. De l'extérieur de la \emph{crate}, il est garanti que la table contient
-tous les entiers de 0 à $l - 1$ où $l$ est la longueur du vecteur. Cet
-invariant n'est toutefois pas respecté par de nombreuses fonctions internes
-de la \emph{crate}.
+de \emph{buckets}. De l'extérieur de la \emph{crate}, il est garanti que la
+table contient tous les entiers de 0 à $l - 1$ où $l$ est la longueur du
+vecteur. Cet invariant n'est toutefois pas respecté par de nombreuses
+fonctions internes de la \emph{crate}.
 
 La solution adoptée dans la vérification d'IndexMap est d'écrire l'invariant
 le plus faible dans l'implémentation du trait \texttt{Invariant} et de
@@ -531,13 +548,14 @@ emprunts mutables pour les indices et entrées.
 Un grand nombre de fonctions de la \emph{crate} ne terminent
 qu'à condition que des fonctions fournies par l'utilisateur
 terminent également sur toutes les entrées. Par exemple, la terminaison
-de la majorité des fonctions publiques dépendent de la terminaison des
-fonctions de hachage et d'égalité impliquée dans tables internes.
+de la majorité des fonctions publiques dépend de la terminaison des
+fonctions de hachage et d'égalité impliquées dans les tables internes.
 
 Pour l'instant, Creusot permet uniquement de vérifier qu'une fonction
 termine sur toutes les entrées possibles.
-Aucun contournement n'a été mise en place et le contract \texttt{check(terminates)} n'a été utilisé que dans de rare cas. Une solution est en cours
-de développement par l'équipe de Creusot.
+Aucun contournement n'a été mis en place et le contrat
+\texttt{check(terminates)} n'a été utilisé que dans de rares cas. Une solution
+est en cours de développement par l'équipe de Creusot.
 
 \subsubsection{Contraintes impossibles sur certains génériques}
 
@@ -619,8 +637,8 @@ que les représentations mémoire de \texttt{Slice<K, V>} et de
 d'une fonction de \emph{cast} d'une \emph{slice} Rust vers
 \texttt{Slice<K, V>}. Malheureusement, une telle fonction ne peut être
 écrite en Rust \emph{safe}, car \texttt{Slice<K, V>} est un type de
-taille dynamique. La \emph{crate} \emph{IndexMap} implémente donc ces \emph{casts}
-avec du code \emph{unsafe}. Par exemple :
+taille dynamique. La \emph{crate} \emph{IndexMap} implémente donc ces
+\emph{casts} avec du code \emph{unsafe}. Par exemple :
 \begin{rust}
 pub(crate) const fn from_slice(entries: &[Bucket<K, V>]) -> &Self {
     unsafe { &*(entries as *const [Bucket<K, V>] as *const Self) }
@@ -658,8 +676,8 @@ contrairement à \texttt{View}, il fournit une égalité logique sur
 les modèles. Dans le cas d'\emph{IndexMap}, il est nécessaire de pouvoir
 comparer les modèles des clés des tables dans les spécifications. Par
 conséquent, la contrainte \texttt{DeepModel} doit être propagée dans
-l'ensemble de la \emph{crate}, y compris dans des modules que nous ne souhaitons pas
-vérifier et qui ne seront donc pas traduits en Coma.
+l'ensemble de la \emph{crate}, y compris dans des modules que nous ne
+souhaitons pas vérifier et qui ne seront donc pas traduits en Coma.
 
 \subsubsection{\emph{Dispatch} dynamique}
 
@@ -687,7 +705,8 @@ Puisqu'on ne peut pas déterminer l'implémentation du trait
 \texttt{False}, on n'a d'autre choix que de supposer qu'une telle
 implémentation existe. Or ce trait n'admet pas d'implémentation valide pour
 Creusot.
-\todo[inline]{Préciser le comportement actuel de Creusot et l'impact sur IndexMap.}
+\todo[inline]{Préciser le comportement actuel de Creusot et l'impact sur
+  IndexMap.}
 
 \subsubsection{Réemprunts dans les spécifications}
 
