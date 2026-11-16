@@ -446,10 +446,14 @@ match (r1.get_mut(0), r2.get_mut(0)) {
 
 Creusot permet de spécifier des invariants de type à travers le trait
 \texttt{Invariant}. Pour un type \texttt{T}, l'invariant de \texttt{T} est
-supposé satisfait pour chaque argument \texttt{self} de type \texttt{T},
-\texttt{\&T} ou \texttt{\&mut T} et il est vérifié lors de
-la résolution de l'emprunt mutable. Ce dernier point conduit à des comportements
-peu intuitif lorsqu'une preuve ne passe pas. Considérons l'exemple suivant:
+supposé satisfait en entrée de fonction pour chaque argument de type
+\texttt{T}, \texttt{\&T} ou \texttt{\&mut T}. Dans le cas d'un emprunt mutable
+\texttt{b}, il est supposé à la fois pour la valeur courante \texttt{*b} et pour
+la valeur finale \texttt{\^{}b}. En contrepartie, l'invariant doit être vérifié
+en différents points du programme, notamment lors de la résolution d'un emprunt
+mutable. Creusot résout un emprunt dès sa dernière utilisation, et non à la fin
+de sa portée lexicale. Cette résolution précoce conduit à des comportements peu
+intuitifs lorsqu'une preuve ne passe pas. Considérons l'exemple suivant :
 
 \begin{rust}
 pub(crate) struct Foo(pub(crate) i32);
@@ -463,22 +467,22 @@ impl Invariant for Foo {
 
 impl Foo {
     fn foo(&mut self) {
-        let mut r = &mut self.0;
+        let r = &mut self.0;
         *r -= 1;
         proof_assert!(self.0@ >= 0);
     }
 }
 \end{rust}
 
-La fonction \texttt{foo} ne devrait pas satisfaire l'invariant en sortie puisque
-qu'il est faux que \texttt{self.0} est positif en sortie si \texttt{self.0}
-est nul en entrée. Creusot ne parvient pas à prouver l'invariant mais
-l'assertion est lui validé. Toutefois en prolongeant artificiellement le
-\emph{lifetime} de \texttt{self}:
+La fonction \texttt{foo} ne satisfait pas l'invariant en sortie lorsque
+\texttt{self.0} vaut 0 en entrée, puisque \texttt{self.0} vaut alors $-1$ en
+sortie. Creusot ne parvient effectivement pas à prouver l'invariant au point de
+résolution de \texttt{self}, mais l'assertion, elle, est validée. Toutefois, en
+prolongeant artificiellement la durée de vie de l'emprunt \texttt{self} :
 
 \begin{rust}
 fn foo(&mut self) {
-    let mut r = &mut self.0;
+    let r = &mut self.0;
     *r -= 1;
     proof_assert!(self.0@ >= 0);
     let _ = self.0;
@@ -486,12 +490,36 @@ fn foo(&mut self) {
 \end{rust}
 
 l'assertion n'est plus prouvée. Dans la première version de \texttt{foo},
-l'emprunt \texttt{self} est résolu juste avant l'assertion et il est ensuite
-inséré dans le contexte de preuve de l'assertion. Ce comportement est
-particulièrement contreintuitif lorsqu'on insère par inadvertance un lemme
-après la résolution de l'emprunt.
+l'emprunt \texttt{self} est résolu juste avant l'assertion. Cette résolution
+introduit l'égalité \texttt{*self == \^{}self} ; or l'invariant de la valeur
+finale \texttt{\^{}self} est supposé en entrée de la fonction, ce qui suffit
+à prouver l'assertion. Seule l'obligation de preuve de l'invariant au point
+de résolution échoue. Ce comportement est particulièrement contre-intuitif
+lorsqu'on insère par inadvertance un lemme après la résolution de l'emprunt.
 
 \subsubsection{Invariants de types et fonctions privées}
+
+Dans IndexMap, il est fréquent qu'un invariant soit satisfait par les
+arguments \texttt{self} des fonctions publiques mais ne soit pas satisfait
+par les arguments \texttt{self} des fonctions privées. Par exemple, le
+type \texttt{Core<K, V>} contient une table de hachage d'index et un vecteur
+de buckets. De l'extérieur de la crate, il est garanti que la table contient
+tous les entiers de 0 à $l - 1$ où $l$ est la longueur du vecteur. Cet
+invariant n'est toutefois pas respectée par de nombreuses fonctions internes
+de la crate.
+
+La solution adoptée dans la vérification d'IndexMap est d'écrire l'invariant
+le plus faible dans l'implémentation du trait \texttt{Invariant} et de
+définir un prédicat \texttt{inv\_pub} qui rafine l'invariant pour les
+fonctions publiques. On ajoute finalement dans le contrat des fonctions
+publiques:
+\begin{rust}
+  #[requires(inv_pub(*self))]
+  #[ensures(inv_pub(^self))]
+\end{rust}
+Cette approche fonctionne bien car la majorité des fonctions publiques
+concernées ne retournent pas la référence mutable et donc la postcondition
+peut être vérifiée à la fin de la fonction.
 
 \subsubsection{Contraintes impossibles sur certains génériques}
 
