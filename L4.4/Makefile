@@ -6,6 +6,9 @@ watch:
 		make; \
 	done
 
+view: main.pdf
+	nohup zathura ./main.pdf 2>&1 >/dev/null &
+
 main.pdf: $(SOURCES)
 	pdflatex -interaction=nonstopmode main
 	bibtex main || true
@@ -26,3 +29,5 @@ generated.bib: main.aux Makefile
 
 clean:
 	rm -f *.aux *.log *.out *.toc *.bbl *.blg main.pdf
+
+.PHONY: default watch view clean

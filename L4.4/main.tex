@@ -195,7 +195,7 @@ présente étude est motivé par plusieurs raisons :
         l'exception d'une poignée de lignes. Cet aspect est crucial car
         \emph{Creusot} offre un support limité pour la vérification déductive
         du code \emph{unsafe}. Nous revenons sur les sections de code
-        \emph{unsafe} de la bibliothèque à la section~\ref{sec:unsafe-cast} ;
+        \emph{unsafe} de la bibliothèque à la section~\ref{sec:memory-model} ;
   \item la \emph{crate} est d'une taille raisonnable tout en offrant des
         propriétés intéressantes à vérifier sur ses itérateurs.
 \end{itemize}
@@ -399,11 +399,11 @@ d'un fichier textuel. Cette trace n'est exploitable qu'avec une connaissance
 suffisante de l'architecture de Creusot ou du MIR en question car la ligne
 de code source responsable de l'erreur n'est pas rapportée.
 
-En pratique, il faut généralement procéder par dichotomie afin d'incriminer la
-bonne ligne de code. La macro \texttt{trusted} permet d'exclure des modules
-entiers mais une fois que le souci a été circonscrit à un module donné, il faut
-le plus souvent commenter une partie du code, ce qui est particulièrement
-fastidieux.
+En pratique, il faut procéder par dichotomie afin d'incriminer la
+bonne ligne de code. La macro \texttt{trusted} de Creusot permet d'exclure des modules
+entiers mais une fois le souci circonscrit à un module donné, il faut
+le plus souvent commenter du code pour continuer la dichotomie. Cette
+démarche est fastidieuse.
 
 Dans la majorité des cas, une simple transformation du code original a permis
 de contourner la limitation. Parfois, la transformation était un peu plus
@@ -502,7 +502,8 @@ lorsqu'on insère par inadvertance un lemme après la résolution de l'emprunt.
 
 De plus comme \texttt{inv(\^{}self)} est supposé vrai, si le prouveur est
 capable de prouver \texttt{!inv(*self)} au moment de la résolution de l'emprunt,
-il sera capable de prouver n'importe quoi par la suite. Par exemple
+il sera capable de prouver n'importe quoi par la suite. Par exemple,
+la dernière assertion est prouvée aisément dans le code suivant:
 \begin{rust}
 #[requires(*self.0@ == 0)]
 fn foo(&mut self) {
@@ -511,7 +512,6 @@ fn foo(&mut self) {
     proof_assert!(false);
 }
 \end{rust}
-la dernière assertion est prouvée aisément.
 
 \subsubsection{Invariants de types et fonctions privées}
 
@@ -556,6 +556,46 @@ termine sur toutes les entrées possibles.
 Aucun contournement n'a été mis en place et le contrat
 \texttt{check(terminates)} n'a été utilisé que dans de rares cas. Une solution
 est en cours de développement par l'équipe de Creusot.
+
+\subsubsection{Absence de modèle mémoire}
+\label{sec:memory-model}
+
+Creusot ne dispose pas d'une modélisation complète de la mémoire.
+Cette limitation pèse peu dans la vérification d'\emph{IndexMap} car la
+majorité de son code est de haut niveau. Il existe toutefois quelques portions
+de code \emph{unsafe} dont la vérification nécessiterait une modélisation
+de la représentation mémoire des valeurs.
+
+Par exemple, la \emph{crate} définit un type \texttt{Slice<K, V>} qui
+représente une \emph{slice} de paires clé-valeur d'une table de hachage
+ordonnée :
+\begin{rust}
+#[repr(transparent)]
+pub struct Slice<K, V> {
+    entries: [Bucket<K, V>],
+}
+\end{rust}
+L'attribut \texttt{repr(transparent)} garantit
+que les représentations mémoire de \texttt{Slice<K, V>} et de
+\texttt{[Bucket<K, V>]} sont identiques. Il est souhaitable de disposer
+d'une fonction de \emph{cast} d'une \emph{slice} \texttt{[Bucket<K, V>]} vers
+\texttt{Slice<K, V>}. Malheureusement, une telle fonction ne peut être
+écrite en Rust \emph{safe}, car \texttt{Slice<K, V>} est un type de
+taille dynamique. Ainsi, le code suivant
+\begin{rust}
+pub(crate) const fn from_slice(entries: &[Bucket<K, V>]) -> &Self {
+    &Slice{entries: *entries}
+}
+\end{rust}
+est rejeté. La \emph{crate} \emph{IndexMap} implémente donc ces
+\emph{casts} avec du code \emph{unsafe}. Par exemple :
+\begin{rust}
+pub(crate) const fn from_slice(entries: &[Bucket<K, V>]) -> &Self {
+    unsafe { &*(entries as *const [Bucket<K, V>] as *const Self) }
+}
+\end{rust}
+Sans modèle mémoire de Rust, il ne nous semble pas possible de vérifier
+la validité de ces \emph{casts}.
 
 \subsubsection{Contraintes impossibles sur certains génériques}
 
@@ -618,34 +658,6 @@ Certains itérateurs de la bibliothèque standard, comme
 \texttt{Vec::drain}, laissent alors le conteneur sous-jacent dans un
 état qu'il est difficile de spécifier.
 \todo[inline]{Préciser la conséquence pour Creusot et la solution retenue.}
-
-\subsubsection{\emph{Cast} \emph{unsafe}}
-\label{sec:unsafe-cast}
-
-La \emph{crate} \emph{IndexMap} expose un type \texttt{Slice<K, V>} qui
-représente une \emph{slice} de paires clé-valeur d'une table de hachage
-ordonnée :
-\begin{rust}
-#[repr(transparent)]
-pub struct Slice<K, V> {
-    entries: [Bucket<K, V>],
-}
-\end{rust}
-L'attribut \texttt{repr(transparent)} garantit
-que les représentations mémoire de \texttt{Slice<K, V>} et de
-\texttt{[Bucket<K, V>]} sont identiques. Il est souhaitable de disposer
-d'une fonction de \emph{cast} d'une \emph{slice} Rust vers
-\texttt{Slice<K, V>}. Malheureusement, une telle fonction ne peut être
-écrite en Rust \emph{safe}, car \texttt{Slice<K, V>} est un type de
-taille dynamique. La \emph{crate} \emph{IndexMap} implémente donc ces
-\emph{casts} avec du code \emph{unsafe}. Par exemple :
-\begin{rust}
-pub(crate) const fn from_slice(entries: &[Bucket<K, V>]) -> &Self {
-    unsafe { &*(entries as *const [Bucket<K, V>] as *const Self) }
-}
-\end{rust}
-Sans modèle mémoire de Rust, il ne nous semble pas possible de vérifier
-la validité de ces \emph{casts}.
 
 \subsubsection{Incrémentalité}
 
