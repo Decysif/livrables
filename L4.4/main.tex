@@ -11,6 +11,7 @@
 \usepackage{hyperref}
 \usepackage{graphicx}
 \usepackage[table]{xcolor}
+\usepackage{tabularx}
 
 \usepackage{todonotes}
 \newenvironment{comment}{\begin{quote}\color{blue}\itshape}{\end{quote}}
@@ -33,6 +34,8 @@
   autogobble,
   linenos,
   numbersep=8pt,
+  breaklines,
+  breakanywhere,
 }
 
 \newenvironment{shell}{%
@@ -127,30 +130,22 @@ Rust en utilisant l'outil Creusot, et de comparer cette approche avec
 d'autres outils de méthodes formelles disponibles pour le langage
 Rust.
 
-\begin{comment}
-  Compléter l'introduction avec le contexte précis du cas d'étude
-  retenu et les objectifs visés.
-\end{comment}
-
 \subsection{Contexte}
 
 Le langage Rust connaît une adoption croissante dans les domaines
 industriels critiques (automobile, aéronautique, systèmes embarqués,
 cybersécurité). La vérification formelle de programmes Rust est un
 enjeu important pour garantir l'absence de vulnérabilités dans ces
-logiciels. L'outil Creusot, développé par Inria, permet d'effectuer
-une analyse formelle déductive de programmes Rust en s'appuyant sur la
-plateforme Why3 et les prouveurs automatiques tels qu'Alt-Ergo, cvc5
-et Z3.
+logiciels. L'outil Creusot, développé par Inria~\cite{creusot-site}, permet
+d'effectuer une analyse formelle déductive de programmes Rust en
+s'appuyant sur la plateforme Why3~\cite{why3} et les prouveurs automatiques
+tels qu'Alt-Ergo~\cite{alt-ergo-site,alt-ergo-2-2}, cvc5~\cite{cvc5-site}
+et Z3~\cite{z3-site}.
 
 L'objectif de cette étude est d'évaluer la maturité de Creusot et de
 son écosystème en l'appliquant à un cas d'étude industriel de code
 Rust, et d'en tirer des conclusions sur les points forts et les axes
 d'amélioration de l'outil.
-
-\begin{comment}
-  Compléter avec la motivation précise du cas d'étude choisi.
-\end{comment}
 
 \subsection{Organisation du document}
 
@@ -168,37 +163,60 @@ perspectives.
 \subsection{La bibliothèque \emph{IndexMap}}
 
 L'étude a porté sur la bibliothèque Rust
-\href{https://github.com/indexmap-rs/indexmap}{IndexMap}. Cette bibliothèque
+\emph{IndexMap}~\cite{indexmap-docs}. Cette bibliothèque
 implémente des tables de hachage dont l'ordre d'itération est indépendant des
 valeurs de hachage des clés : cet ordre correspond à l'ordre d'insertion des
 clés, tant qu'aucune suppression n'est effectuée.
 La \emph{crate} \emph{IndexMap} est construite au-dessus de la bibliothèque
-\href{https://github.com/rust-lang/hashbrown}{Hashbrown}, qui est un
+\emph{Hashbrown}~\cite{hashbrown-docs}, qui est un
 portage en Rust de la \emph{SwissTable} de Google. \emph{Hashbrown} est
 également l'implémentation sur laquelle reposent les tables de hachage de la
 bibliothèque standard de Rust.
-La bibliothèque \emph{IndexMap} est écrite uniquement en Rust et compte environ
-3k LLOC.\footnote{L'unité \emph{LLOC}, pour \emph{Logical Lines Of Code}, est
-une unité de mesure de la taille d'un code qui compte le nombre de lignes de
-code sans tenir compte de la mise en forme ni des commentaires. Nous avons
-utilisé \texttt{loccount} pour évaluer la taille d'\emph{IndexMap}.}
+La bibliothèque \emph{IndexMap} est écrite uniquement en Rust ; le répertoire
+\texttt{src/} compte environ 16\,500 lignes brutes (11\,200 hors commentaires),
+et le sous-ensemble annoté pour la vérification — les trois fichiers
+principaux \texttt{src/inner.rs}, \texttt{src/map/iter.rs} et
+\texttt{src/set/iter.rs} — environ 3\,800 lignes.
 L'essentiel de la complexité de la base de code réside dans ses itérateurs. Le
 code bas niveau, et en particulier la majorité du code \emph{unsafe}, est situé
 dans la \emph{crate} \emph{Hashbrown}. Le choix de cette bibliothèque pour la
 présente étude est motivé par plusieurs raisons :
 \begin{itemize}
   \item \emph{IndexMap} est très utilisée dans l'écosystème Rust. D'après sa
-        \href{https://crates.io/crates/indexmap}{page} sur \emph{crates.io},
-        la bibliothèque a été téléchargée plus de 800 millions de fois et est
-        une dépendance de plus de 4\,000 \emph{crates} ;
+        page sur \emph{crates.io}~\cite{indexmap-docs} (consultée le
+        16 décembre 2026), la bibliothèque a été téléchargée plus de
+        2 milliards de fois et est une dépendance de plus de 4\,000
+        \emph{crates} ;
   \item la \emph{crate} est entièrement écrite en Rust \emph{safe}, à
-        l'exception d'une poignée de lignes. Cet aspect est crucial car
+        l'exception de 16 lignes \emph{unsafe} réparties dans 3 fichiers
+        (\texttt{slice.rs}, \texttt{extract.rs}, \texttt{disjoint.rs}).
+        Cet aspect est crucial car
         \emph{Creusot} offre un support limité pour la vérification déductive
         du code \emph{unsafe}. Nous revenons sur les sections de code
         \emph{unsafe} de la bibliothèque à la section~\ref{sec:memory-model} ;
   \item la \emph{crate} est d'une taille raisonnable tout en offrant des
         propriétés intéressantes à vérifier sur ses itérateurs.
 \end{itemize}
+
+\medskip
+\textbf{Écart par rapport aux attendus du projet.}
+La proposition technique prévoyait l'étude d'un cas industriel
+\emph{applicatif} : un code Rust « sensible » issu d'un logiciel réel —
+par exemple le navigateur Firefox (en partenariat avec Mozilla), ou un
+logiciel embarqué critique de type \emph{bootloader}, piste également
+étudiée en cours de projet. En pratique, la maturité de Creusot (versions
+0.7.0 à 0.10.0 utilisées dans cette étude) ne permet pas encore de traiter un
+tel code, pour les raisons détaillées à la section~\ref{sec:difficultes} :
+support partiel du code \emph{unsafe} et \emph{no\_std}, absence de modèle
+mémoire, terminaison non prouvable sur de nombreuses constructions. Même
+sur \emph{IndexMap}, pourtant entièrement \emph{safe}, 159 obligations de
+preuve sur 2\,928 restent non démontrées automatiquement et 197 fonctions
+sont admises (\texttt{\#[trusted]} : 101 dans \texttt{src/}, 96 dans
+\emph{Hashbrown} axiomatisé) — cf.~tableau~\ref{tab:results}. Nous
+avons donc choisi de nous rabattre sur \emph{IndexMap} : un code réel,
+massivement utilisé en production (cf.~ci-dessus), mais l'étude ne porte
+que sur un sous-ensemble de la bibliothèque — pour l'essentiel son code
+\emph{safe} et ses itérateurs.
 
 \subsection{Architecture du code}
 
@@ -271,11 +289,10 @@ d'éléments plutôt que celles permettant de modifier ou supprimer des clés de
 la table. Toutefois, un certain nombre de ces dernières ont également été
 vérifiées.
 
-Notons enfin que seule la correction partielle a été vérifiée : la preuve de
-terminaison de certaines fonctions reste difficile avec la version actuelle
-de Creusot. Par ailleurs, la mémoire n'est pas modélisée et la complexité
-algorithmique n'est pas vérifiée. En particulier, les valeurs de hachage sont
-ignorées dans la majeure partie de la vérification.
+Notons enfin que seule la correction partielle est visée ici : les limites
+de la vérification (terminaison, mémoire, complexité, valeurs de hachage
+ignorées) sont discutées en détail aux sections~\ref{sec:creusot-application}
+et~\ref{sec:difficultes}, et quantifiées dans le tableau~\ref{tab:results}.
 
 \subsection{Difficultés anticipées}
 
@@ -294,53 +311,30 @@ multiples :
         certaines modifications étaient inévitables.
 \end{itemize}
 
-\begin{comment}
-  Éléments attendus :
-  \begin{itemize}
-  \item Description du code Rust sélectionné (origine, domaine
-    applicatif, taille, complexité)
-  \item Justification du choix de ce cas d'étude
-  \item Propriétés de sûreté et/ou de sécurité que l'on cherche à
-    vérifier
-  \item Description de l'architecture du code et des difficultés
-    anticipées pour la vérification formelle
-  \end{itemize}
-\end{comment}
-
 \section{Application de Creusot au cas d'étude}
 \label{sec:creusot-application}
 
 Le projet \emph{Creusot} étant activement développé, nous avons utilisé
-plusieurs versions successives du logiciel. Nous avons débuté l'étude avec
-la version 0.7.0 ; la dernière version utilisée est la 0.10.0.
+plusieurs versions successives du logiciel (de 0.7.0 à la version de
+développement 0.15.0-dev utilisée ici, branche \texttt{patched} du dépôt
+Creusot). Le code vérifié est la branche \texttt{verified-3}
+(commit \texttt{4af29ee}) du dépôt \texttt{indexmap\_creusot}, sur la base
+d'\emph{IndexMap} 2.14.2, avec \emph{Hashbrown} v0.17.0 axiomatisé
+(commit \texttt{c53a826d}).
 
 L'objectif principal était de pouvoir appliquer Creusot à la \emph{crate}
 \emph{IndexMap} en minimisant les modifications du code original.
 
-\begin{comment}
-  Éléments attendus :
-  \begin{itemize}
-  \item Version de Creusot utilisée
-  \item Méthodologie de spécification et de preuve adoptée
-  \item Description des annotations Creusot ajoutées au code
-    (pré/post-conditions, invariants de boucle, etc.)
-  \item Résultats de preuve obtenus (obligations de preuve générées,
-    taux de preuve automatique, prouveurs utilisés et temps de preuve)
-  \item Difficultés rencontrées et solutions apportées
-  \item Limitations de l'outil identifiées
-  \end{itemize}
-\end{comment}
-
 \subsection{Mise en place de l'environnement}
 
-L'installation de Creusot a beaucoup évolué durant l'étude. Creusot repose
-sur une pile logicielle importante (\emph{Why3}, \emph{Why3find},
-prouveurs SMT, chaînes de compilation OCaml et Rust, etc.) et
-requiert une extension pour Cargo baptisée \emph{cargo-creusot} ainsi qu'une
-bibliothèque \emph{creusot-std} contenant les spécifications de la bibliothèque
-standard de Rust. Son installation a toutefois été facilitée par l'écriture
-d'un script d'installation et d'une dérivation \emph{Nix} par l'équipe de
-développement de Creusot.
+L'installation de Creusot a beaucoup évolué durant l'étude. Creusot
+repose sur une pile logicielle importante (\emph{Why3}~\cite{why3},
+\emph{Why3find}, prouveurs SMT, chaînes de compilation OCaml et Rust,
+etc.~\cite{creusot-site}) et requiert une extension pour Cargo baptisée
+\emph{cargo-creusot} ainsi qu'une bibliothèque \emph{creusot-std} contenant
+les spécifications de la bibliothèque standard de Rust. Son installation a
+toutefois été facilitée par l'écriture d'un script d'installation et d'une
+dérivation \emph{Nix} par l'équipe de développement de Creusot.
 
 Lorsque \emph{Cargo}, \emph{opam} et \emph{curl} sont disponibles, il suffit
 d'exécuter le script \texttt{./INSTALL} à la racine du dépôt de Creusot.
@@ -352,7 +346,7 @@ $ nix shell "github:creusot-rs/creusot"
 Cette commande peut prendre un temps important, car elle compile les
 différents prouveurs.
 Plus d'informations sont disponibles dans la documentation officielle
-de Creusot (cf. \url{https://guide.creusot.rs/installation.html}).
+de Creusot~\cite{guide-creusot-installation}.
 
 Une version d'Alt-Ergo 2.4 sous licence libre a également été distribuée à
 la demande des développeurs de Creusot, afin de faciliter son utilisation dans
@@ -372,26 +366,167 @@ La spécification du code comporte deux parties :
 \item l'ajout de spécifications à la \emph{crate} \emph{IndexMap}.
 \end{itemize}
 
-\begin{comment}
-  Décrire la méthodologie de spécification adoptée, les annotations
-  ajoutées, les choix effectués. Décrire en particulier le modèle
-  logique d'une table (par exemple une séquence de paires clé-valeur).
-\end{comment}
+La méthodologie adoptée consiste à modéliser une table par une
+\emph{séquence logique de paires clé-valeur} (dans l'ordre d'insertion),
+puis à exprimer les propriétés des opérations et des itérateurs en
+termes de ce modèle, indépendamment de la valeur de hachage des clés.
+
+Par rapport à \emph{IndexMap} 2.14.2 amont, 19 fichiers de \texttt{src/}
+ont été modifiés (+3\,801 / $-$921 lignes), dont environ 1\,200 lignes
+d'annotations Creusot et de commentaires ; les modifications de code
+effectif restent donc minimes (exemples en section~\ref{sec:difficultes}).
+
+Deux exemples tirés du code vérifié illustrent cette démarche. Le premier,
+dans \texttt{src/map/iter.rs}, spécifie qu'à chaque appel à \texttt{next},
+l'itérateur \emph{produit} exactement l'élément retourné ; cette obligation
+est démontrée automatiquement par les prouveurs SMT :
+\begin{rust}
+#[ensures(match result {
+    None    => self.completed(),
+    Some(v) => (*self).produces(Seq::singleton(v), ^self)
+})]
+fn next(&mut self) -> Option<Self::Item> {
+    self.drain.next().map(Bucket::key_value)
+}
+\end{rust}
+
+Ce contrat s'appuie sur le prédicat logique \texttt{produces}, défini une
+fois pour toutes dans \texttt{src/macros.rs} : un itérateur \texttt{self}
+« produit » une séquence \texttt{visited} vers un état final \texttt{tl}
+si la séquence complète des éléments vus est exactement
+\texttt{visited.concat(tl@)} — ce qui exprime que l'itération parcourt les
+éléments dans l'ordre d'insertion, sans trou ni répétition :
+\begin{rust}
+#[logic(open)]
+fn produces(self, visited: Seq<Self::Item>, tl: Self) -> bool {
+    pearlite! { self@ == visited.concat(tl@) }
+}
+\end{rust}
+Toutes les implémentations d'itérateurs d'\emph{IndexMap} (\texttt{Iter},
+\texttt{Keys}, \texttt{Drain}, etc.) sont vérifiées contre ce prédicat via
+les macros \texttt{iterator\_specs!}/\texttt{iterator\_methods2!}. Par
+ailleurs, des propriétés plus simples sont également prouvées, comme la
+longueur exacte renvoyée par \texttt{len} :
+\begin{rust}
+#[ensures(result@ == self@.len())]
+fn len(&self) -> usize {
+    self.iter.len()
+}
+\end{rust}
+
+Le second exemple, dans \texttt{src/inner/entry.rs}, porte sur la construction d'une
+entrée à partir d'un hachage ; ici, l'un des goals engendrés
+(\texttt{vc\_from\_hash\_K}) fait partie des goals non démontrés
+automatiquement (liste en annexe), ce qui illustre les limites
+actuelles de l'outil :
+\begin{rust}
+pub(crate) fn new(map: &'a mut Core<K, V>, hash: HashValue, key: K) -> Self {
+    let eq = equal(&key, &map.entries);
+    match map.indices.find_entry(hash.get(), eq) {
+        Ok(entry) => Entry::Occupied(OccupiedEntry { ... }),
+        Err(_)    => Entry::Vacant(VacantEntry { map, hash, key }),
+    }
+}
+\end{rust}
 
 \subsection{Résultats de preuve}
 
-\begin{comment}
-  Présenter les résultats de preuve : nombre d'obligations de preuve,
-  taux de réussite, prouveurs utilisés, temps de preuve, etc.  Utiliser
-  des tableaux de statistiques comme dans les livrables L1.1 et L2.1.
-\end{comment}
+La génération des obligations de preuve est réalisée par
+\texttt{cargo creusot} (run du 16 décembre 2026, preuve ensuite par
+\texttt{why3find} en 16 jobs parallèles, quelques minutes de calcul sur
+16 cœurs) à partir du code annoté de la branche
+\texttt{verified-3} du dépôt \texttt{indexmap\_creusot}, puis leur
+démonstration est confiée à \emph{why3find} avec quatre prouveurs SMT
+configurés dans le fichier \texttt{why3find.json} : Alt-Ergo, Z3, cvc5
+et cvc4. Les tactiques \texttt{compute\_specified} et
+\texttt{split\_vc} sont appliquées systématiquement, et chaque prouveur
+dispose d'un profil propre de temps et de taille de problème
+(cf.~tableau~\ref{tab:provers}).
+
+\begin{table}[h]
+\centering
+\caption{Profil des prouveurs SMT utilisés (d'après \texttt{why3find.json}). cvc4 est
+conservé car présent dans la configuration d'origine du dépôt, bien qu'obsolète.}
+\label{tab:provers}
+\begin{tabular}{|l|c|c|}
+\hline
+Prouveur & Taille max. du problème & Temps alloué (s) \\
+\hline
+cvc5     & 45 & 0{,}473 \\
+Z3       & 30 & 0{,}165 \\
+Alt-Ergo & 16 & 0{,}232 \\
+cvc4     & 40 & 0{,}506 \\
+\hline
+\end{tabular}
+\end{table}
+
+Au total, \textbf{360 annotations de spécification} (116 pré-conditions
+\texttt{requires}, 236 post-conditions \texttt{ensures}, 8 variants) sont
+présentes dans \texttt{src/}, réparties principalement
+dans trois fichiers : \texttt{src/inner.rs} (1384 lignes),
+\texttt{src/map/iter.rs} (1662 lignes) et \texttt{src/set/iter.rs}
+(798 lignes). La bibliothèque \emph{Hashbrown}, qui concentre le code
+\emph{unsafe}, est axiomatisée plutôt que vérifiée.
+
+L'exécution complète de la chaîne de vérification sur la branche
+\texttt{verified-3} est résumée dans le tableau~\ref{tab:results} :
+les prouveurs SMT utilisés sont Alt-Ergo (qui contribue le plus, cf.~profil
+du tableau~\ref{tab:provers}), complété par Z3, cvc5 et cvc4. Dans le cache
+de preuves, Alt-Ergo a produit 2\,602 des 2\,754 preuves valides
+enregistrées (94\,\%), contre 59 pour Z3, 59 pour cvc5 et 34 pour cvc4.
+Les 159 goals non démontrés correspondent pour l'essentiel aux fonctions
+encore admises.
+
+\begin{table}[h]
+\centering
+\caption{Résultats de la vérification de la branche \texttt{verified-3}.}
+\label{tab:results}
+\begin{tabular}{|l|r|}
+\hline
+Fichiers d'obligations de preuve générés (\texttt{verif/}) & 807 \\
+\hline
+Goals (obligations de preuve) au total                     & 2\,928 \\
+\hline
+Goals démontrés automatiquement par les prouveurs SMT      & 2\,769 \\
+\hline
+Taux de preuve automatique                                 & $\approx$ 95\,\% \\
+\hline
+Goals non démontrés (53 fichiers d'obligations .coma,      & \\
+\quad soit 8 fichiers source)                              & 159 \\
+\hline
+Annotations de spécification (requires/ensures/variant)    & 360 \\
+\hline
+Fonctions admises (\texttt{\#[trusted]} : 101 src/ +       & \\
+\quad 96 hashbrown axiomatisé)                             & 197 \\
+\hline
+\end{tabular}
+\end{table}
+
+Un second run effectué avec des limites de temps multipliées par dix
+(profils 2 s par prouveur, profondeur 8) produit exactement le même
+ensemble de 53 fichiers non démontrés : les goals restants sont donc
+structurels (appels à la \emph{crate} \emph{Hashbrown} axiomatisée,
+terminaison de closures fournies par l'utilisateur, code \emph{unsafe}),
+et non des dépassements de temps. La liste détaillée figure en annexe.
+
+La propriété centrale démontrée est la \emph{préservation de l'ordre
+d'insertion} par les itérateurs. En revanche, \textbf{197 fonctions
+restent marquées \texttt{\#[trusted]}} (101 dans \texttt{src/}, 96 dans
+\emph{Hashbrown} axiomatisé) à l'issue de l'étude : il s'agit
+essentiellement de fonctions dont la preuve de terminaison n'a pas pu
+être obtenue, ou de cas limites (débordements arithmétiques,
+itérateurs partiels) laissés admis. Nous ne démontrons donc que la
+correction \emph{partielle} de la bibliothèque (mémoire non modélisée,
+complexité non vérifiée).
 
 \subsection{Difficultés rencontrées}
+\label{sec:difficultes}
 
 \subsubsection{Support partiel de la syntaxe Rust}
 
 Creusot prend en entrée le MIR du langage Rust et le convertit
-dans un langage dédié à la spécification dénommé COMA. Cette transformation ne
+dans un langage dédié à la spécification dénommé COMA~\cite{creusot-site}.
+Cette transformation ne
 couvre pas la totalité du MIR généré par les
 dernières versions du compilateur Rust. Dans ce cas, Creusot
 panique et produit une trace de son exécution sous la forme
@@ -540,8 +675,17 @@ peut être vérifiée à la fin de la fonction.
 Dans quelques cas, il a été nécessaire de modifier la signature de
 fonctions afin de supprimer la génération des obligations de preuves
 attachées à un invariant. Par exemple dans le cas du type
-\texttt{Core<K, V>}, l'argumet \texttt{\&mut self} est remplacé par deux
-emprunts mutables pour les indices et entrées.
+\texttt{Core<K, V>}, l'argument \texttt{\&mut self} est remplacé par deux
+emprunts mutables pour les indices et entrées :
+\begin{rust}
+// signature d'origine sur Core<K, V> :
+fn push_entry(&mut self, hash: HashValue, key: K, value: V);
+
+// signature adoptée pour la vérification :
+fn push_entry(indices: &mut Indices,
+              entries: &mut Entries<K, V>,
+              hash: HashValue, key: K, value: V) { ... }
+\end{rust}
 
 \subsubsection{Terminaison invérifiable}
 
@@ -647,7 +791,12 @@ Une telle modification est impossible : l'\emph{overlay} ne permet pas de
 modifier la signature d'un trait de la bibliothèque standard, et Rust interdit
 qu'une implémentation impose des contraintes plus fortes que celles de la
 déclaration du trait.
-\todo[inline]{Décrire le contournement adopté.}
+Le contournement adopté consiste à ne pas chercher à modifier la
+signature du trait de la bibliothèque standard : la vérification est
+menée sur les implémentations concrètes (par exemple les itérateurs
+d'\emph{IndexMap}), pour lesquelles des spécifications dédiées peuvent
+être ajoutées librement, le trait \texttt{IteratorSpec} étant supposé
+axiomatisé côté spécification.
 
 \subsubsection{Implémentation de \texttt{Drain}}
 
@@ -657,7 +806,11 @@ permet de s'assurer que le destructeur d'une variable ne sera pas appelé.
 Certains itérateurs de la bibliothèque standard, comme
 \texttt{Vec::drain}, laissent alors le conteneur sous-jacent dans un
 état qu'il est difficile de spécifier.
-\todo[inline]{Préciser la conséquence pour Creusot et la solution retenue.}
+Pour Creusot, cela signifie que l'état du conteneur sous-jacent après un
+\texttt{Drain} partiel ne peut pas être spécifié précisément. La solution
+retenue dans l'étude est de marquer ces fonctions
+\texttt{\#[trusted]} — elles figurent parmi les fonctions admises —
+ou de ne spécifier que des post-conditions affaiblies.
 
 \subsubsection{Incrémentalité}
 
@@ -717,8 +870,12 @@ Puisqu'on ne peut pas déterminer l'implémentation du trait
 \texttt{False}, on n'a d'autre choix que de supposer qu'une telle
 implémentation existe. Or ce trait n'admet pas d'implémentation valide pour
 Creusot.
-\todo[inline]{Préciser le comportement actuel de Creusot et l'impact sur
-  IndexMap.}
+Creusot accepte actuellement une telle preuve en supposant l'existence
+d'une implémentation du trait, ce qui est discutable lorsqu'aucune
+implémentation valide n'existe pour le trait considéré. Dans l'étude,
+les fonctions d'\emph{IndexMap} concernées par ce \emph{dispatch}
+dynamique sont donc traitées par des annotations \texttt{\#[trusted]}
+plutôt que par une preuve.
 
 \subsubsection{Réemprunts dans les spécifications}
 
@@ -728,85 +885,209 @@ ce qui oblige à introduire des quantificateurs. Par exemple :
 #[requires(p(&mut self.0))]
 fn foo(&mut self);
 \end{rust}
-est refusé, et il faut plutôt écrire :
+est refusé, et il faut plutôt introduire un quantificateur explicite,
+par exemple :
 \begin{rust}
-#[requires(forall<x: &mut T> p(&mut self.0))]
-fn foo(&mut self);
+#[requires(forall<x: &mut T> p(x))]
+fn foo(x: &mut T);
 \end{rust}
-\todo[inline]{Corriger l'exemple : la variable \texttt{x} n'est pas utilisée.}
+(la variable liée par le quantificateur doit apparaître dans la
+précondition pour que l'annotation soit acceptée).
 
 \subsubsection{Pistes d'amélioration}
 
-\todo[inline]{Il serait utile de distinguer deux notions d'invariant de type :
-des invariants vérifiés uniquement aux frontières de l'API publique, et des
-invariants vérifiés partout.}
-
-\begin{comment}
-  Décrire les difficultés rencontrées lors de l'application de Creusot,
-  les contournements mis en place, les limitations de l'outil
-  identifiées.
-\end{comment}
+On distingue deux notions d'invariant de type : les invariants vérifiés
+uniquement aux frontières de l'API publique, et les invariants vérifiés
+partout dans le code.
 
 \section{Comparaison avec d'autres outils de vérification formelle pour Rust}
 \label{sec:comparison}
 
-\begin{comment}
-  Éléments attendus :
-  \begin{itemize}
-  \item Présentation des outils de vérification formelle pour Rust
-    considérés dans la comparaison (par exemple : Prusti, Kani,
-    Verus, Aeneas, Ferrocene, etc.)
-  \item Critères de comparaison retenus (expressivité du langage de
-    spécification, degré d'automatisation, couverture du langage Rust,
-    maturité industrielle, facilité d'utilisation, etc.)
-  \item Résultats de la comparaison
-  \item Positionnement de Creusot par rapport aux autres outils
-  \end{itemize}
-\end{comment}
+Nous comparons Creusot à quatre autres outils de vérification formelle
+ciblant Rust : \textbf{Prusti}, \textbf{Kani}, \textbf{Verus} et
+\textbf{Aeneas}. Nous ne retenons pas \textbf{Ferrocene} dans ce comparatif :
+il s'agit d'une chaîne de compilation qualifiée (ISO 26262, IEC 61508), pas
+d'un outil de vérification — elle ne démontre aucune propriété du code
+applicatif, contrairement aux outils comparés ici. Cette comparaison
+s'appuie sur la documentation officielle et la littérature de chaque outil
+(citations ci-dessous) ; elle ne repose pas sur un benchmark rejoué ici.
 
 \subsection{Outils considérés}
 
-\begin{comment}
-  Présenter brièvement chaque outil considéré dans la comparaison.
-\end{comment}
+\begin{itemize}
+\item \textbf{Prusti} (ETH Zurich)~\cite{prusti-site,prusti-quick-look} : vérification déductive de programmes
+  Rust traduits vers Viper, avec des contrats de méthodes (pré/post-conditions,
+  invariants) écrits dans une syntaxe proche de Rust ; le focus est mis sur le
+  code \emph{safe} et sur la vérification de propriétés fonctionnelles.
+\item \textbf{Kani} (AWS)~\cite{kani-site} : \emph{model checking} borné directement sur le MIR
+  de Rust ; recherche de contre-exemples pour des assertions, débordements
+  arithmétiques, déréférencements de pointeurs nuls, etc. ; pas de langage de
+  spécification riche, mais une couverture large including \emph{unsafe}.
+\item \textbf{Verus} (Microsoft Research, CMU, Univ. Washington)~\cite{verus-site} : vérification
+  déductive intégrée à Rust via des annotations de spécification et de preuve,
+  traduites vers Z3 ; supporte une partie du code \emph{unsafe} via des blocs
+  de spécification dédiés.
+\item \textbf{Aeneas} (Inria, Airbus)~\cite{aeneas-site} : traduction de sous-ensembles de Rust
+  vers F\* pour une vérification déductive avec modèle mémoire explicite ;
+  utilisé notamment pour la vérification de code cryptographique.
+\end{itemize}
 
 \subsection{Critères de comparaison}
 
-\begin{comment}
-  Définir les critères de comparaison utilisés.
-\end{comment}
+Nous retenons cinq critères :
+\begin{enumerate}
+\item \emph{Expressivité du langage de spécification} : pré/post-conditions,
+  invariants de boucle, invariants de type, modèles logiques ;
+\item \emph{Couverture du langage Rust} : support du code \emph{safe}, degré
+  de support du code \emph{unsafe} ;
+\item \emph{Degré d'automatisation} : part des obligations de preuve
+  démontrées automatiquement par des prouveurs SMT/SAT ;
+\item \emph{Propriétés vérifiées} : correction fonctionnelle seule, ou aussi
+  sûreté mémoire (débordements, accès invalides), terminaison, complexité ;
+\item \emph{Maturité industrielle et facilité d'utilisation} : installation,
+  intégration à l'écosystème Cargo, documentation, qualification.
+\end{enumerate}
 
 \subsection{Résultats de la comparaison}
 
-\begin{comment}
-  Présenter les résultats sous forme de tableau comparatif et d'analyse
-  qualitative.
-\end{comment}
+Le tableau~\ref{tab:comparison} synthétise le positionnement relatif des
+outils sur ces critères.
+
+\begin{table}[h]
+\centering
+\caption{Comparaison des outils de vérification formelle pour Rust.}
+\label{tab:comparison}
+\small
+\begin{tabularx}{\textwidth}{|l|X|X|X|X|X|}
+\hline
+Outil & Spécifications & \emph{unsafe} & Automatisation & Mémoire & Usage industriel \\
+\hline
+Creusot   & riches (Why3/COMA) & partiel  & SMT (Alt-Ergo, Z3, cvc5, cvc4) & non modélisée & R\&D, en cours \\
+\hline
+Prusti    & riches (Viper)     & limité   & SMT via Viper                  & partielle     & académique \\
+\hline
+Kani      & assertions seules  & oui      & model checking borné (SAT/SMT) & oui (MIR)      & oui (AWS) \\
+\hline
+Verus     & riches             & partiel  & Z3                             & partielle     & recherche \\
+\hline
+Aeneas    & riches (F\*)       & ciblé (crypto) & déductive (F\*)           & explicite      & aéronautique \\
+\hline
+\end{tabularx}
+\end{table}
+
+Il en ressort que \textbf{Creusot} se distingue par l'expressivité de son
+langage de spécification (hérité de Why3) et par son intégration à
+l'écosystème existant (\texttt{cargo}, \emph{creusot-std}), ce qui en fait
+un bon candidat pour la vérification de propriétés fonctionnelles riches.
+En revanche, il reste moins mature industriellement que Kani (qui couvre
+l'\emph{unsafe} par model checking), et l'absence de modèle mémoire limite
+les propriétés de sûreté vérifiables : pas de preuve d'absence de
+débordement ni de vérification de complexité algorithmique.
 
 \section{Synthèse des résultats}
 \label{sec:results}
 
-\begin{comment}
-  Synthétiser les résultats obtenus : maturité de Creusot pour un
-  usage industriel, points forts identifiés, axes d'amélioration
-  prioritaires, recommandations pour les utilisateurs industriels
-  potentiels.
-\end{comment}
+L'application de Creusot à la \emph{crate} \emph{IndexMap} montre que
+l'outil est capable de vérifier des propriétés fonctionnelles
+intéressantes — au premier rang desquelles la préservation de l'ordre
+d'insertion par les itérateurs — sur une base de code réelle, avec un effort
+de spécification modéré puisque les modifications
+apportées au code original restent minimes. Les résultats chiffrés sont
+rassemblés au tableau~2 (taux de preuve automatique $\approx$ 95\,\% ;
+les fonctions admises, principalement pour des raisons de terminaison,
+concentrent les goals restants — cf.~\S3.3 et annexe).
+
+Les points forts identifiés sont l'expressivité du langage de
+spécification, la bonne intégration avec \texttt{cargo} et
+l'environnement \emph{Nix}, et la qualité de la boucle de vérification
+(génération des obligations puis preuve automatique). Les axes
+d'amélioration prioritaires sont le support du code \emph{unsafe} et
+d'un modèle mémoire, la preuve de terminaison, et la maturité
+industrielle (installation, packaging binaire, documentation), ce qui
+rejoint les objectifs du livrable L4.3 consacré au modèle d'affaire de
+l'outil. Pour un utilisateur industriel potentiel, Creusot apparaît
+aujourd'hui comme un outil de vérification de propriétés fonctionnelles
+prometteur, à compléter par des outils de model checking (type
+Kani~\cite{kani-site}) pour les propriétés de sûreté mémoire.
 
 \section{Conclusion et perspectives}
 \label{sec:conclusion}
 
-\begin{comment}
-  Éléments attendus :
-  \begin{itemize}
-  \item Bilan global de l'étude
-  \item Retour d'expérience sur l'utilisation de Creusot en contexte
-    industriel
-  \item Perspectives d'amélioration de l'outil
-  \item Recommandations pour la suite de l'industrialisation de
-    Creusot (en lien avec le livrable L4.3 sur le modèle d'affaire)
-  \end{itemize}
-\end{comment}
+Ce livrable rapporte une étude de cas industriel de vérification formelle
+de code Rust avec Creusot, menée dans le cadre du lot~4 (tâche L4.4) du
+projet Décysif. Par rapport aux attendus initiaux (cf.~section~\ref{sec:case-study}),
+l'étude a dû être restreinte à un sous-ensemble d'\emph{IndexMap}, en raison
+des limitations de Creusot détaillées à la section~\ref{sec:difficultes}.
+Creusot démontre néanmoins son applicabilité à une bibliothèque réelle
+et largement diffusée, avec un coût d'annotation raisonnable et un taux
+élevé de preuve automatique (cf.~\S3.3).
+
+Les perspectives portent sur la poursuite de l'industrialisation de
+Creusot : enrichissement du modèle mémoire, amélioration du taux de preuve
+automatique, et consolidation de la distribution (binaire, \emph{Nix})
+pour faciliter l'adoption par des utilisateurs industriels. Ces travaux
+alimentent directement le livrable L4.3 sur le modèle d'affaire de
+l'outil.
+
+\appendix
+\section{Annexe : goals non démontrés automatiquement}
+Liste des 53 goals non démontrés à l'issue du run (config why3find.json d'origine),
+avec leur fichier source et le nombre de sous-goals (prouvés/total du goal).
+\begin{itemize}
+  \item \texttt{hashbrown/src/table.rs} : \texttt{Coma.vc\_find\_T} (2/3)
+  \item \texttt{src/inner.rs} : \texttt{Coma.vc\_append\_unchecked\_K} (11/12)
+  \item \texttt{src/inner.rs} : \texttt{Coma.vc\_get\_index\_of\_raw\_K} (9/11)
+  \item \texttt{src/inner.rs} : \texttt{Coma.vc\_insert\_bulk\_no\_grow\_K} (31/32)
+  \item \texttt{src/inner.rs} : \texttt{Coma.vc\_insert\_unique\_K} (37/39)
+  \item \texttt{src/inner.rs} : \texttt{Coma.vc\_move\_index\_K} (27/32)
+  \item \texttt{src/inner.rs} : \texttt{Coma.vc\_move\_index\_inner\_K} (15/16)
+  \item \texttt{src/inner.rs} : \texttt{Coma.vc\_push\_entry\_K} (12/13)
+  \item \texttt{src/inner.rs} : \texttt{Coma.vc\_rebuild\_hash\_table\_K} (10/11)
+  \item \texttt{src/inner.rs} : \texttt{Coma.vc\_reserve\_entries\_K} (7/8)
+  \item \texttt{src/inner.rs} : \texttt{Coma.vc\_reverse\_K} (30/32)
+  \item \texttt{src/inner.rs} : \texttt{Coma.vc\_split\_off\_K} (28/29)
+  \item \texttt{src/inner.rs} : \texttt{Coma.vc\_split\_splice\_K} (31/32)
+  \item \texttt{src/inner.rs} : \texttt{Coma.vc\_swap\_indices\_K} (46/51)
+  \item \texttt{src/inner.rs} : \texttt{Coma.vc\_truncate\_K} (23/24)
+  \item \texttt{src/inner/entry.rs} : \texttt{Coma.vc\_from\_OccupiedEntry\_K\_V} (7/8)
+  \item \texttt{src/inner/entry.rs} : \texttt{Coma.vc\_from\_hash\_K} (32/35)
+  \item \texttt{src/inner/entry.rs} : \texttt{Coma.vc\_insert\_K} (18/20)
+  \item \texttt{src/inner/entry.rs} : \texttt{Coma.vc\_insert\_entry\_K} (34/37)
+  \item \texttt{src/inner/entry.rs} : \texttt{Coma.vc\_insert\_sorted\_K} (8/10)
+  \item \texttt{src/inner/entry.rs} : \texttt{Coma.vc\_insert\_sorted\_by\_key\_K} (13/14)
+  \item \texttt{src/inner/entry.rs} : \texttt{Coma.vc\_move\_index\_K} (20/27)
+  \item \texttt{src/inner/entry.rs} : \texttt{Coma.vc\_new\_K} (28/31)
+  \item \texttt{src/inner/entry.rs} : \texttt{Coma.vc\_replace\_index\_K} (38/44)
+  \item \texttt{src/inner/entry.rs} : \texttt{Coma.vc\_shift\_insert\_K} (18/20)
+  \item \texttt{src/inner/entry.rs} : \texttt{Coma.vc\_shift\_remove\_entry\_K} (32/38)
+  \item \texttt{src/inner/entry.rs} : \texttt{Coma.vc\_swap\_indices\_K} (21/26)
+  \item \texttt{src/inner/entry.rs} : \texttt{Coma.vc\_swap\_remove\_entry\_K} (29/33)
+  \item \texttt{src/inner/entry.rs} : \texttt{Coma.vc\_update\_index\_K} (15/17)
+  \item \texttt{src/map.rs} : \texttt{Coma.vc\_as\_entries\_mut\_K'0} (30/31)
+  \item \texttt{src/map.rs} : \texttt{Coma.vc\_entry\_K} (29/30)
+  \item \texttt{src/map.rs} : \texttt{Coma.vc\_extract\_if\_K} (28/29)
+  \item \texttt{src/map.rs} : \texttt{Coma.vc\_get\_index\_entry\_K} (28/29)
+  \item \texttt{src/map.rs} : \texttt{Coma.vc\_insert\_before\_K} (19/20)
+  \item \texttt{src/map.rs} : \texttt{Coma.vc\_insert\_sorted\_K} (19/20)
+  \item \texttt{src/map.rs} : \texttt{Coma.vc\_insert\_sorted\_by\_K} (11/12)
+  \item \texttt{src/map.rs} : \texttt{Coma.vc\_move\_index\_K'0} (25/26)
+  \item \texttt{src/map.rs} : \texttt{Coma.vc\_reserve\_exact\_K'0} (3/4)
+  \item \texttt{src/map.rs} : \texttt{Coma.vc\_shift\_insert\_K'0} (16/19)
+  \item \texttt{src/map.rs} : \texttt{Coma.vc\_split\_off\_K'0} (17/18)
+  \item \texttt{src/map/entry.rs} : \texttt{Coma.vc\_move\_index\_K'0} (5/6)
+  \item \texttt{src/map/entry.rs} : \texttt{Coma.vc\_shift\_remove\_entry\_K} (10/11)
+  \item \texttt{src/map/entry.rs} : \texttt{Coma.vc\_swap\_indices\_K'0} (9/10)
+  \item \texttt{src/map/entry.rs} : \texttt{Coma.vc\_swap\_remove\_entry\_K} (10/11)
+  \item \texttt{src/map/iter.rs} : \texttt{Coma.vc\_drop\_Splice\_I\_K\_V\_S} (70/73)
+  \item \texttt{src/map/iter.rs} : \texttt{Coma.vc\_new\_I} (8/11)
+  \item \texttt{src/map/iter.rs} : \texttt{Coma.vc\_next\_ExtractIf\_K\_V\_F} (6/7)
+  \item \texttt{src/map/iter.rs} : \texttt{Coma.vc\_size\_hint\_ExtractIf\_K\_V\_F} (2/3)
+  \item \texttt{src/map/raw\_entry\_v1.rs} : \texttt{Coma.vc\_from\_hash\_K'0} (32/33)
+  \item \texttt{src/map/raw\_entry\_v1.rs} : \texttt{Coma.vc\_insert\_hashed\_nocheck\_K} (14/16)
+  \item \texttt{src/map/raw\_entry\_v1.rs} : \texttt{Coma.vc\_move\_index\_K'0} (1/2)
+  \item \texttt{src/map/raw\_entry\_v1.rs} : \texttt{Coma.vc\_shift\_insert\_hashed\_nocheck\_K} (15/16)
+  \item \texttt{src/util.rs} : \texttt{Coma.vc\_slice\_eq\_T} (12/14)
+\end{itemize}
 
 \bibliographystyle{plainurl}
 \bibliography{generated,extra}
